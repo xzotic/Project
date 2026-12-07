@@ -48,6 +48,25 @@ namespace PurgeFPS
         [Tooltip("Cannot be staggered from the windup until the swing ends.")]
         public bool hyperArmor = false;
 
+        [Header("Launch (knocks the player into ragdoll)")]
+        [Tooltip("This attack throws the player into ragdoll; they get back up on their own. Needs a Body Ragdoll on the player's health. Block and parry stop the launch.")]
+        public bool launchesPlayer = false;
+
+        [Tooltip("Swing = the way the weapon hitbox was moving when it connected (falls back to Facing for wedge attacks).\nFacing = the enemy's forward turned by Launch Angle.\nAway From Enemy = straight away from the enemy.")]
+        public LaunchDirectionMode launchDirection = LaunchDirectionMode.Swing;
+
+        [Tooltip("Facing mode (and the Swing fallback): degrees turned from the enemy's forward. 0 = straight ahead, 90 = to its right, -90 = to its left. Match a sweep's direction.")]
+        [Range(-180f, 180f)] public float launchAngle = 0f;
+
+        [Tooltip("Horizontal launch speed (m/s).")]
+        [Min(0f)] public float launchSpeed = 7f;
+
+        [Tooltip("Upward launch speed (m/s). 0 = knocked flat, higher = thrown into the air.")]
+        [Min(0f)] public float launchUpSpeed = 3.5f;
+
+        [Tooltip("Shortest time the player stays down before getting up (longer if the body is still tumbling).")]
+        [Min(0f)] public float knockdownTime = 1.4f;
+
         [Header("Animation-driven hitbox (optional)")]
         [Tooltip("Off = the timing numbers above decide when the swing hurts. On = Animation Events in the clip decide: 'AttackHitStart' opens the hit, 'AttackHitEnd' closes it.")]
         public bool useAnimationEvents = false;
@@ -60,6 +79,14 @@ namespace PurgeFPS
 
         [Tooltip("Safety limit when using Animation Events: the attack is cut off after this many seconds if an event never arrives.")]
         public float maxDuration = 4f;
+    }
+
+    /// <summary>Which way a launching attack throws the player.</summary>
+    public enum LaunchDirectionMode
+    {
+        Swing,          // the direction the weapon hitbox was moving at contact
+        Facing,         // the enemy's forward, turned by the attack's launch angle
+        AwayFromEnemy   // straight away from the enemy
     }
 
     public enum SoulsEnemyState
@@ -100,7 +127,8 @@ namespace PurgeFPS
     /// Or tick "Animator Controls Hitboxes" and let the clip itself switch the hitbox colliders on and off.
     ///
     /// Needs a NavMeshAgent and a Collider on the same object.
-    /// Animator (all optional): float "Speed", triggers "Stagger" and "Die",
+    /// Animator (all optional): floats "Speed", "MoveX" and "MoveZ" (movement relative to where it faces,
+    /// for a strafe blend tree), triggers "Stagger" and "Die",
     /// plus one trigger per attack (the name you type in the attack).
     /// </summary>
     [AddComponentMenu("Enemies/Souls Enemy")]
@@ -112,6 +140,9 @@ namespace PurgeFPS
 
         [Tooltip("How much damage it takes to stagger the enemy. 0 = staggers on every hit.")]
         [Min(0f)] public float maxPoise = 40f;
+
+        [Tooltip("How much of each hit's damage counts as poise damage. 1 = poise drops by the full damage, 0.5 = half, 0 = poise never drops (cannot be staggered).")]
+        [Range(0f, 1f)] public float poiseDamageScale = 1f;
 
         public float poiseRegenDelay = 4f;
         public float poiseRegenRate = 15f;
@@ -135,11 +166,17 @@ namespace PurgeFPS
         public float turnSpeed = 6f;
         public float strafeSpeed = 1.3f;
 
+        [Tooltip("How smoothly the Speed / MoveX / MoveZ animator values follow the real movement. Higher = softer blending.")]
+        [Range(0.01f, 0.4f)] public float moveParamDamping = 0.12f;
+
         [Header("COMBAT")]
         [Tooltip("Distance at which the enemy stops charging in and waits for its next attack.")]
         public float engageDistance = 3.5f;
 
         public Vector2 cooldownBetweenAttacks = new Vector2(0.6f, 1.6f);
+
+        [Tooltip("Stops the same attack being used more than this many times in a row. 0 = no limit.")]
+        [Min(0)] public int maxSameAttackInRow = 2;
 
         [Tooltip("Strafes around the player while waiting for the next attack.")]
         public bool circleWhileWaiting = true;
@@ -189,6 +226,15 @@ namespace PurgeFPS
         public float destroyAfterDeath = 8f;
         public bool disableCollidersOnDeath = true;
 
+        [Tooltip("Optional. Goes limp on death instead of playing the Die animation. Auto-found in children if empty.")]
+        public BodycamRagdoll ragdoll;
+
+        [Tooltip("Scales the push the killing blow gives the ragdoll. 0 = it just collapses.")]
+        [Min(0f)] public float ragdollForce = 1f;
+
+        [Tooltip("Extra push when the killing blow is a melee Impact hit (blunt weapons send bodies flying further).")]
+        [Min(0f)] public float impactRagdollMultiplier = 1.5f;
+
         [Header("REFERENCES (auto-found if empty)")]
         public BodycamPlayerHealth player;
         public Animator animator;
@@ -196,6 +242,9 @@ namespace PurgeFPS
         [Header("HIT DETECTION")]
         [Tooltip("Vertical reach of every attack: the player must be within this height difference.")]
         public float hitVerticalReach = 2.2f;
+
+        [Tooltip("The shortest time an event-driven hit stays open. When the animation updates in steps (on twos), a short swing can have both events land in the same step and be skipped. This keeps the hit open long enough to connect.")]
+        public float minHitWindow = 0.12f;
 
         [Header("DEBUG")]
         [Tooltip("Draws the attack hitbox while playing: yellow = windup, red = active (can hurt), cyan = recovery. Visible in the Scene view, and in the Game view when Gizmos is on.")]
@@ -234,6 +283,9 @@ namespace PurgeFPS
         bool animHitStart;
         bool animHitEnd;
         bool swingHit;
+        float attackStartTime;
+        float hitOpenTime;
+        string hitOpenedBy = "";
 
         Vector3 spawnPosition;
         Quaternion spawnRotation;
@@ -241,13 +293,22 @@ namespace PurgeFPS
         float moveSpeed;
 
         float nextAttackTime;
+        SoulsAttack plannedAttack;
+        SoulsAttack lastAttack;
+        int sameAttackStreak;
         float poiseRegenAt;
         float circleDirection = 1f;
+
+        Vector3 lastHitPoint;
+        bool hasLastHitPoint;
+        MeleeDamageType lastHitTypes;
 
         readonly Dictionary<int, AnimatorControllerParameterType> animParams =
             new Dictionary<int, AnimatorControllerParameterType>();
 
         static readonly int SpeedHash = Animator.StringToHash("Speed");
+        static readonly int MoveXHash = Animator.StringToHash("MoveX");
+        static readonly int MoveZHash = Animator.StringToHash("MoveZ");
         static readonly int StaggerHash = Animator.StringToHash("Stagger");
         static readonly int DieHash = Animator.StringToHash("Die");
 
@@ -268,6 +329,9 @@ namespace PurgeFPS
 
             if (tintRenderer == null)
                 tintRenderer = GetComponentInChildren<Renderer>();
+
+            if (ragdoll == null)
+                ragdoll = GetComponentInChildren<BodycamRagdoll>();
 
             if (animator != null)
             {
@@ -367,23 +431,21 @@ namespace PurgeFPS
                 return;
             }
 
-            if (distance <= engageDistance)
+            if (Time.time >= nextAttackTime)
             {
-                if (Time.time >= nextAttackTime)
-                {
-                    SoulsAttack attack = PickAttack(distance);
+                // Plans the next attack by weight, then keeps closing in until that attack can reach.
+                SoulsAttack attack = ChooseAttack(distance);
 
-                    if (attack != null)
-                    {
-                        StartAttack(attack);
-                        return;
-                    }
-                }
-                else
+                if (attack != null)
                 {
-                    BeginCooldown();
+                    StartAttack(attack);
                     return;
                 }
+            }
+            else if (distance <= engageDistance)
+            {
+                BeginCooldown();
+                return;
             }
 
             agent.isStopped = false;
@@ -427,6 +489,7 @@ namespace PurgeFPS
 
         void BeginReturn()
         {
+            plannedAttack = null;
             state = SoulsEnemyState.Return;
             agent.isStopped = false;
             agent.speed = walkSpeed * 1.5f;
@@ -452,6 +515,84 @@ namespace PurgeFPS
         }
 
         // ---------------- attacks ----------------
+
+        /// <summary>
+        /// Decides the next attack by weight first, regardless of distance, so every attack gets its share.
+        /// Returns it only once the player is in its range; until then the enemy keeps closing in.
+        /// </summary>
+        SoulsAttack ChooseAttack(float distance)
+        {
+            if (attacks == null || attacks.Count == 0)
+                return null;
+
+            if (plannedAttack == null || !attacks.Contains(plannedAttack))
+            {
+                plannedAttack = PickByWeight();
+
+                if (plannedAttack != null && logAttacks)
+                    Debug.Log($"[{name}] next attack planned: #{attacks.IndexOf(plannedAttack)} '{plannedAttack.name}'", this);
+            }
+
+            if (plannedAttack == null || distance > plannedAttack.maxRange)
+                return null;   // keep closing in
+
+            SoulsAttack chosen = plannedAttack;
+
+            if (distance < chosen.minRange)
+            {
+                // Too close for the planned attack: use one that works from here instead.
+                chosen = PickAttack(distance);
+
+                if (chosen == null)
+                    return null;
+            }
+
+            plannedAttack = null;
+
+            if (chosen == lastAttack)
+            {
+                sameAttackStreak++;
+            }
+            else
+            {
+                lastAttack = chosen;
+                sameAttackStreak = 1;
+            }
+
+            return chosen;
+        }
+
+        SoulsAttack PickByWeight()
+        {
+            bool avoidLast = maxSameAttackInRow > 0 && sameAttackStreak >= maxSameAttackInRow && attacks.Count > 1;
+            float total = 0f;
+
+            foreach (SoulsAttack a in attacks)
+            {
+                if (avoidLast && a == lastAttack)
+                    continue;
+
+                total += Mathf.Max(a.weight, 0f);
+            }
+
+            if (total <= 0f)
+                return null;
+
+            float roll = UnityEngine.Random.value * total;
+
+            foreach (SoulsAttack a in attacks)
+            {
+                if (avoidLast && a == lastAttack)
+                    continue;
+
+                roll -= Mathf.Max(a.weight, 0f);
+
+                if (roll <= 0f)
+                    return a;
+            }
+
+            return null;
+        }
 
         SoulsAttack PickAttack(float distance)
         {
@@ -501,13 +642,27 @@ namespace PurgeFPS
             animHitStart = false;
             animHitEnd = false;
             swingHit = false;
+            attackStartTime = Time.time;
 
             bool byAnimator = AnimatorDriven(a);
             bool byEvents = a.useAnimationEvents || byAnimator;
             bool usesHitboxes = HasHitboxes(a);
             float timeout = Mathf.Max(a.maxDuration, 0.5f);
 
+            if (logAttacks)
+            {
+                string mode = byAnimator ? "animator-controlled hitbox" : (byEvents ? "animation events" : "timing numbers");
+                int hitboxCount = usesHitboxes ? a.hitboxes.Length : 0;
+
+                Debug.Log($"[{name}] attack #{attacks.IndexOf(a)} '{a.name}' started  mode: {mode}  trigger '{a.animatorTrigger}'  windup {a.windup:0.00}s  hitboxes {hitboxCount}", this);
+            }
+
             PrepareHitboxes(a);
+
+            bool canReadAnimator = animator != null && animator.runtimeAnimatorController != null;
+            int fromStateHash = canReadAnimator ? animator.GetCurrentAnimatorStateInfo(0).fullPathHash : 0;
+            bool loggedAnimStart = false;
+
             SetTrigger(a.animatorTrigger);
             armorActive = a.hyperArmor;
             SetPhase(AttackPhase.Windup, a.windup);
@@ -518,6 +673,13 @@ namespace PurgeFPS
 
             while (byEvents ? (!SwingStarted(a) && t < timeout) : (t < a.windup))
             {
+                if (logAttacks && canReadAnimator && !loggedAnimStart
+                    && (animator.IsInTransition(0) || animator.GetCurrentAnimatorStateInfo(0).fullPathHash != fromStateHash))
+                {
+                    loggedAnimStart = true;
+                    Debug.Log($"[{name}] {a.name}: the Animator started the attack {Time.time - attackStartTime:0.00}s after the trigger was sent (a delay here means a transition is waiting, usually Has Exit Time)", this);
+                }
+
                 if (t < a.trackingTime && player != null)
                 {
                     Vector3 to = player.transform.position - transform.position;
@@ -538,14 +700,26 @@ namespace PurgeFPS
             }
 
             // Active: the hit can land once.
-            SetPhase(AttackPhase.Active, a.activeTime);
+            if (attackPhase != AttackPhase.Active)   // the animation event may already have opened it
+            {
+                SetPhase(AttackPhase.Active, a.activeTime);
+                hitOpenTime = Time.time;
+
+                if (byAnimator)
+                    hitOpenedBy = "the clip switched the hitbox on";
+                else if (byEvents)
+                    hitOpenedBy = SwingStarted(a) ? "AttackHitStart event" : "max-duration timeout (event never arrived)";
+                else
+                    hitOpenedBy = "windup timer";
+            }
+
             Vector3 lungeDirection = transform.forward;
 
             if (!byAnimator)
                 OpenHitboxes(a);   // animator-driven hitboxes open themselves
             float activeElapsed = 0f;
 
-            while (byEvents ? (!SwingEnded(a) && activeElapsed < timeout) : (activeElapsed < a.activeTime))
+            while (byEvents ? ((!SwingEnded(a) || activeElapsed < minHitWindow) && activeElapsed < timeout) : (activeElapsed < a.activeTime))
             {
                 float dt = Time.deltaTime;
 
@@ -589,8 +763,30 @@ namespace PurgeFPS
         /// <summary>Animation Event: the swing starts to hurt from this frame.</summary>
         public void AttackHitStart()
         {
-            if (state == SoulsEnemyState.Attack)
-                animHitStart = true;
+            if (state != SoulsEnemyState.Attack)
+                return;
+
+            animHitStart = true;
+
+            if (logAttacks && animator != null && animator.runtimeAnimatorController != null)
+            {
+                AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
+                Debug.Log($"[{name}] AttackHitStart event: {Time.time - attackStartTime:0.00}s after the attack started, {info.normalizedTime * info.length:0.00}s into the animation state (length {info.length:0.00}s)", this);
+            }
+
+            // Open the hit right now, in the same frame the event fires, instead of waiting for the
+            // attack routine to notice on the next frame. Only for attacks that use animation events.
+            if (currentAttack != null && currentAttack.useAnimationEvents
+                && !AnimatorDriven(currentAttack) && attackPhase == AttackPhase.Windup)
+            {
+                SetPhase(AttackPhase.Active, currentAttack.activeTime);
+                hitOpenTime = Time.time;
+                hitOpenedBy = "AttackHitStart event";
+                OpenHitboxes(currentAttack);
+
+                if (!HasHitboxes(currentAttack) && !swingHit && PlayerInHitbox(currentAttack))
+                    DealHit(currentAttack);
+            }
         }
 
         /// <summary>Animation Event: the swing stops hurting from this frame.</summary>
@@ -685,7 +881,10 @@ namespace PurgeFPS
         }
 
         /// <summary>Called by an EnemyHitbox that overlapped something while it was open.</summary>
-        public void OnHitboxContact(Collider other)
+        public void OnHitboxContact(Collider other) => OnHitboxContact(other, null);
+
+        /// <summary>Same as above, with the hitbox that touched (its swing direction aims launch attacks).</summary>
+        public void OnHitboxContact(Collider other, EnemyHitbox hitbox)
         {
             if (state != SoulsEnemyState.Attack || swingHit)
                 return;
@@ -701,16 +900,57 @@ namespace PurgeFPS
             if (other.GetComponentInParent<BodycamPlayerHealth>() != player)
                 return;
 
-            DealHit(currentAttack);
+            DealHit(currentAttack, hitbox);
         }
 
-        void DealHit(SoulsAttack a)
+        void DealHit(SoulsAttack a, EnemyHitbox hitbox = null)
         {
             swingHit = true;
-            player.TakeDamageFrom(a.damage, transform.position);   // block / parry applies here
+
+            // Block / parry apply in both calls.
+            if (a.launchesPlayer)
+                player.TakeLaunchHit(a.damage, transform.position, LaunchVelocity(a, hitbox), a.knockdownTime);
+            else
+                player.TakeDamageFrom(a.damage, transform.position);
 
             if (logAttacks)
-                Debug.Log($"[{name}] {a.name} HIT  damage {a.damage:0}", this);
+                Debug.Log($"[{name}] {a.name} HIT  damage {a.damage:0}  {Time.time - attackStartTime:0.00}s after the attack started, {Time.time - hitOpenTime:0.00}s after the hit window opened (opened by: {hitOpenedBy})", this);
+        }
+
+        Vector3 LaunchVelocity(SoulsAttack a, EnemyHitbox hitbox)
+        {
+            Vector3 away = player.transform.position - transform.position;
+            away.y = 0f;
+
+            Vector3 facing = Quaternion.AngleAxis(a.launchAngle, Vector3.up) * transform.forward;
+            Vector3 direction;
+
+            switch (a.launchDirection)
+            {
+                case LaunchDirectionMode.Swing:
+                    direction = hitbox != null ? hitbox.SwingDirection : Vector3.zero;
+                    direction.y = 0f;
+
+                    // A swing that was mostly vertical (overhead slam) or not moving gives no clear side.
+                    if (direction.sqrMagnitude < 0.04f)
+                        direction = facing;
+                    break;
+
+                case LaunchDirectionMode.Facing:
+                    direction = facing;
+                    break;
+
+                default:
+                    direction = away;
+                    break;
+            }
+
+            direction.y = 0f;
+
+            if (direction.sqrMagnitude < 0.0001f)
+                direction = away.sqrMagnitude > 0.0001f ? away : transform.forward;
+
+            return direction.normalized * a.launchSpeed + Vector3.up * a.launchUpSpeed;
         }
 
         bool PlayerInHitbox(SoulsAttack a)
@@ -739,12 +979,15 @@ namespace PurgeFPS
         /// <summary>Called by bullets and body melee (SendMessageUpwards "TakeDamage").</summary>
         public void TakeDamage(float amount)
         {
+            hasLastHitPoint = false;   // bullets don't pass a hit point
             ReceiveHit(amount * firearmMultiplier, MeleeDamageType.None, false);
         }
 
         /// <summary>Called by the viewmodel melee.</summary>
         public void TakeMeleeDamage(MeleeHitInfo hit)
         {
+            hasLastHitPoint = true;
+            lastHitPoint = hit.point;
             ReceiveHit(hit.amount * TypeMultiplier(hit.types), hit.types, true);
         }
 
@@ -765,6 +1008,7 @@ namespace PurgeFPS
             if (state == SoulsEnemyState.Dead || amount <= 0f)
                 return;
 
+            lastHitTypes = types;
             CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
 
             // Hits wake the enemy up even if it hadn't noticed the player.
@@ -777,7 +1021,7 @@ namespace PurgeFPS
                 return;
             }
 
-            float poiseDamage = amount;
+            float poiseDamage = amount * Mathf.Clamp01(poiseDamageScale);
 
             if ((types & MeleeDamageType.Impact) != 0)
                 poiseDamage *= 1.5f;
@@ -842,10 +1086,16 @@ namespace PurgeFPS
             currentAttack = null;
             state = SoulsEnemyState.Dead;
 
+            // Read before the agent is switched off: the ragdoll keeps the enemy's momentum.
+            Vector3 deathVelocity = agent.enabled ? agent.velocity : Vector3.zero;
+
             agent.isStopped = true;
             agent.enabled = false;
 
-            SetTrigger("Die");
+            bool useRagdoll = ragdoll != null && ragdoll.Bodies.Count > 0;
+
+            if (!useRagdoll)
+                SetTrigger("Die");
 
             if (disableCollidersOnDeath)
             {
@@ -853,8 +1103,32 @@ namespace PurgeFPS
                     c.enabled = false;
             }
 
+            // After the collider loop: the ragdoll switches its own bone colliders back on.
+            if (useRagdoll)
+                ActivateRagdoll(deathVelocity);
+
             if (destroyAfterDeath > 0f)
                 Destroy(gameObject, destroyAfterDeath);
+        }
+
+        void ActivateRagdoll(Vector3 velocity)
+        {
+            Vector3 hitPoint = hasLastHitPoint ? lastHitPoint : ragdoll.CenterOfMass();
+
+            // Pushed away from the player (bullets and melee both come from there).
+            Vector3 from = player != null ? player.transform.position : transform.position - transform.forward;
+            Vector3 direction = hitPoint - from;
+            direction.y = 0f;
+
+            if (direction.sqrMagnitude < 0.0001f)
+                direction = -transform.forward;
+
+            float strength = ragdollForce;
+
+            if ((lastHitTypes & MeleeDamageType.Impact) != 0)
+                strength *= impactRagdollMultiplier;
+
+            ragdoll.Activate(direction.normalized, hitPoint, velocity, strength);
         }
 
         // ---------------- helpers ----------------
@@ -874,14 +1148,37 @@ namespace PurgeFPS
         {
             Vector3 delta = transform.position - lastPosition;
             delta.y = 0f;
-            moveSpeed = delta.magnitude / dt;
             lastPosition = transform.position;
 
-            if (animator != null
-                && animParams.TryGetValue(SpeedHash, out AnimatorControllerParameterType type)
+            Vector3 velocity = delta / dt;
+            moveSpeed = velocity.magnitude;
+
+            if (animator == null)
+                return;
+
+            // Movement relative to where the enemy faces: +X = to its right, +Z = forward.
+            Vector3 local = transform.InverseTransformDirection(velocity);
+
+            // Scaled so 1 = the speed the matching clip is made for:
+            // sideways and backwards movement use the strafe speed, running forward uses the chase speed.
+            float moveX = Mathf.Clamp(local.x / Mathf.Max(strafeSpeed, 0.01f), -1f, 1f);
+            float moveZ = local.z >= 0f
+                ? local.z / Mathf.Max(chaseSpeed, 0.01f)
+                : local.z / Mathf.Max(strafeSpeed, 0.01f);
+
+            moveZ = Mathf.Clamp(moveZ, -1f, 1f);
+
+            SetFloatParam(SpeedHash, moveSpeed, dt);   // 1D blend trees
+            SetFloatParam(MoveXHash, moveX, dt);       // 2D strafe blend tree
+            SetFloatParam(MoveZHash, moveZ, dt);
+        }
+
+        void SetFloatParam(int hash, float value, float dt)
+        {
+            if (animParams.TryGetValue(hash, out AnimatorControllerParameterType type)
                 && type == AnimatorControllerParameterType.Float)
             {
-                animator.SetFloat(SpeedHash, moveSpeed, 0.1f, dt);
+                animator.SetFloat(hash, value, moveParamDamping, dt);
             }
         }
 

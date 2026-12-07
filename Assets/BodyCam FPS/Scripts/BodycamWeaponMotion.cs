@@ -11,6 +11,8 @@ namespace PurgeFPS
         public BodycamFPSController bodycamController;
         [Tooltip("Keeps the weapon facing forward while the camera is in Free Look.")]
         public bool freezeMouseMotionDuringFreeLook = true;
+        [Tooltip("Stops the mouse lag, sway and weight on the weapon while locked onto an enemy.")]
+        public bool freezeMouseMotionDuringLockOn = true;
         public Vector3 aimLocalPosition = new Vector3(0f, -0.08f, 0.18f);
         public Vector3 aimLocalRotation;
         [Range(1f, 30f)] public float aimSpeed = 12f;
@@ -230,9 +232,10 @@ namespace PurgeFPS
 
         void ApplyWeaponMotion()
         {
-            bool freezeMouseMotion = freezeMouseMotionDuringFreeLook &&
-                                     bodycamController != null &&
-                                     bodycamController.IsFreeLooking;
+            bool freezeMouseMotion = (freezeMouseMotionDuringFreeLook &&
+                                      bodycamController != null &&
+                                      bodycamController.IsFreeLooking)
+                                     || (freezeMouseMotionDuringLockOn && PlayerLockOn.IsActive);
 
             float mouseX = freezeMouseMotion ? 0f : Input.GetAxis("Mouse X");
             float mouseY = freezeMouseMotion ? 0f : Input.GetAxis("Mouse Y");

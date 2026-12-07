@@ -196,6 +196,22 @@ namespace PurgeFPS
 
         public bool IsFreeLooking => isFreeLooking;
 
+        /// <summary>Camera pitch in degrees (positive = looking down). Used by PlayerLockOn.</summary>
+        public float LookPitch
+        {
+            get => xRotation;
+            set => xRotation = Mathf.Clamp(value, -maxLookDown, maxLookUp);
+        }
+
+        /// <summary>While true, mouse movement no longer turns the camera. Set by PlayerLockOn during a lock-on.</summary>
+        public bool BlockMouseLook { get; set; }
+
+        /// <summary>
+        /// True while locked onto an enemy. Walk/run bob, idle breathing, look sway, strafe lean and body roll
+        /// are switched off then. The dodge tilt and dodge shake still play.
+        /// </summary>
+        static bool SuppressBodycamMotion => PlayerLockOn.IsActive;
+
         void Start()
         {
             controller = GetComponent<CharacterController>();
@@ -203,7 +219,7 @@ namespace PurgeFPS
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
 
-            QualitySettings.vSyncCount = 0;    
+            QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 60;    // max fps
 
             if (cameraTransform != null)
@@ -260,6 +276,12 @@ namespace PurgeFPS
             float rawMouseX = Input.GetAxis("Mouse X");
             float rawMouseY = Input.GetAxis("Mouse Y");
 
+            if (BlockMouseLook)
+            {
+                rawMouseX = 0f;
+                rawMouseY = 0f;
+            }
+
             float mouseX = rawMouseX * mouseSensitivity;
             float mouseY = rawMouseY * mouseSensitivity;
 
@@ -288,6 +310,12 @@ namespace PurgeFPS
             float mouseRoll = -mouseX * bodyRollAmount;
             float strafeRoll = -horizontalInput * bodyRollAmount * 0.7f;
 
+            if (SuppressBodycamMotion)
+            {
+                mouseRoll = 0f;
+                strafeRoll = 0f;
+            }
+
             currentRoll = Mathf.Lerp(
                 currentRoll,
                 mouseRoll + strafeRoll,
@@ -296,7 +324,7 @@ namespace PurgeFPS
 
             Vector3 targetTurnInertia = Vector3.zero;
 
-            if (enableTurnInertia && !isFreeLooking)
+            if (enableTurnInertia && !isFreeLooking && !SuppressBodycamMotion)
             {
                 targetTurnInertia = new Vector3(
                     rawMouseY * turnLagPitch,
@@ -433,7 +461,7 @@ namespace PurgeFPS
             if (!enableBodyWeight)
                 return;
 
-            if (previousMove.magnitude > 1f && currentMove.magnitude < 0.2f)
+            if (previousMove.magnitude > 1f && currentMove.magnitude < 0.2f && !SuppressBodycamMotion)
                 stopWeightOffset = -transform.forward * stopWeightAmount;
 
             stopWeightOffset = Vector3.Lerp(
@@ -442,7 +470,7 @@ namespace PurgeFPS
                 Time.deltaTime * stopWeightReturnSpeed
             );
 
-            float moveX = Input.GetAxis("Horizontal");
+            float moveX = SuppressBodycamMotion ? 0f : Input.GetAxis("Horizontal");
 
             currentMovementLean = Mathf.Lerp(
                 currentMovementLean,
@@ -465,9 +493,18 @@ namespace PurgeFPS
                 0f
             );
 
+            bool suppress = SuppressBodycamMotion;
+
+            if (suppress)
+            {
+                sway = Vector3.zero;
+                moveAmount = 0f;
+                running = false;
+            }
+
             if (enableReferenceGait)
             {
-                HandleReferenceGait(moveAmount, running, sway);
+                HandleReferenceGait(moveAmount, running, sway, suppress);
                 return;
             }
 
@@ -513,7 +550,7 @@ namespace PurgeFPS
                     );
                 }
             }
-            else if (enableIdleBreathing)
+            else if (enableIdleBreathing && !suppress)
             {
                 idleTimer += Time.deltaTime * breathingSpeed;
 
@@ -537,9 +574,9 @@ namespace PurgeFPS
             );
         }
 
-        void HandleReferenceGait(float moveAmount, bool running, Vector3 lookSway)
+        void HandleReferenceGait(float moveAmount, bool running, Vector3 lookSway, bool suppress)
         {
-            bool moving = moveAmount > 0.1f && enableHeadBob;
+            bool moving = moveAmount > 0.1f && enableHeadBob && !suppress;
             bool aiming = Input.GetMouseButton(1);
             float currentGaitMultiplier = aiming ? aimGaitMultiplier : 1f;
             float horizontalInput = Input.GetAxis("Horizontal");
@@ -608,7 +645,7 @@ namespace PurgeFPS
                 targetOffset *= currentGaitMultiplier;
                 targetRotation *= currentGaitMultiplier;
             }
-            else if (enableIdleBreathing)
+            else if (enableIdleBreathing && !suppress)
             {
                 idleTimer += Time.deltaTime * breathingSpeed;
                 targetOffset = new Vector3(
@@ -626,7 +663,7 @@ namespace PurgeFPS
 
             UpdateHeavyBodySpring();
 
-            if (enableHeavyBodyResponse)
+            if (enableHeavyBodyResponse && !suppress)
             {
                 float currentStopMultiplier = aiming ? aimStopInertiaMultiplier : 1f;
                 float speedChange = (moveAmount - previousReferenceMoveAmount) /

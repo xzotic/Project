@@ -70,6 +70,7 @@
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamWeaponShootingSystem.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamBulletHole.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\Enemy\EnemeHitbox.cs" />
+    <Compile Include="Assets\BodyCam FPS\Scripts\Dialog\DialogueGraph.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\RealisticFlashlight.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamWeaponSwitcher.cs" />
     <Compile Include="Assets\FPS VIewport\BodycamBodyMelee.cs" />
@@ -77,10 +78,13 @@
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamFPSController.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamShootableTarget.cs" />
     <Compile Include="Assets\FPS VIewport\! Viewport\Base\MuzzleFlash\FPS_PerPlatformSettings.cs" />
+    <Compile Include="Assets\BodyCam FPS\Scripts\Dialog\NpcDialogue.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamDamageSource.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\Enemy\SoulsEnemy.cs" />
     <Compile Include="Assets\TutorialInfo\Readme.cs" />
     <Compile Include="Assets\FPS VIewport\Human Animations\Scripts\SpineProxy.cs" />
+    <Compile Include="Assets\BodyCam FPS\Scripts\BodycamRagdoll.cs" />
+    <Compile Include="Assets\BodyCam FPS\Scripts\Dialog\DialogueChoiceView.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamPopUpTargetTrigger.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamWeaponMotion.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamTargetMarker.cs" />
@@ -97,7 +101,9 @@
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamOneShotCollisionSound.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamProjectile.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamLowFPSTargetBoxes.cs" />
+    <Compile Include="Assets\BodyCam FPS\Scripts\PlayerLockOn.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamWeaponFlashlight.cs" />
+    <Compile Include="Assets\BodyCam FPS\Scripts\Dialog\DialogueManager.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamOverlayMotion.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamWindSound.cs" />
     <Compile Include="Assets\OddlyShapedDog\FastRetroCRTEffects\URPRetroScreen.cs" />
@@ -106,20 +112,47 @@
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamPlayerHealth.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamPlayerPushRigidbodies.cs" />
     <Compile Include="Assets\BodyCam FPS\Scripts\BodycamCameraMovementSound.cs" />
+    <Compile Include="Assets\BodyCam FPS\Scripts\Crosshair.cs" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Assets\TextMesh Pro\Shaders\TMPro.cginc" />
     <None Include="Assets\OddlyShapedDog\FastRetroCRTEffects\Shaders\FastCRTWithOverlays.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile Overlay.shader" />
     <None Include="Assets\OddlyShapedDog\FastRetroCRTEffects\Shaders\FastImageEffectShadersCommon.cginc" />
     <None Include="Assets\OddlyShapedDog\FastRetroCRTEffects\README.txt" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile-2-Pass.shader" />
     <None Include="Assets\OddlyShapedDog\FastRetroCRTEffects\Shaders\FastCRTSimple.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_Bitmap.shader" />
     <None Include="Assets\TutorialInfo\StyleSheets\ReadmeEditor.uss" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMPro_Mobile.cginc" />
     <None Include="Assets\FPS VIewport\RetroDither.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF SSD.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Surface-Mobile.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF SpaceWarp.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\SDFFunctions.hlsl" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Surface.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_Bitmap-Custom-Atlas.shader" />
     <None Include="Assets\FPS VIewport\! Viewport\Base\MuzzleFlash\AlphaBlendedAnim.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile SSD.shader" />
+    <None Include="Assets\TextMesh Pro\Resources\LineBreaking Leading Characters.txt" />
     <None Include="Assets\3D Assets\Stylized Fantasy Armory\Prefabs\Extra Content\Fantasy Female Character Hetalia - Props\README.txt" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMPro_Properties.cginc" />
     <None Include="Assets\TutorialInfo\StyleSheets\ReadmeEditorLight.uss" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMPro_Surface.cginc" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile SpaceWarp.shader" />
+    <None Include="Assets\TextMesh Pro\Resources\LineBreaking Following Characters.txt" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF SSD SpaceWarp.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile Masking.shader" />
     <None Include="Assets\3D Assets\Stylized Fantasy Armory\Prefabs\Extra Content\Fantasy Female Character Leona - Props\README.txt" />
     <None Include="Assets\FPS VIewport\Human Animations\Unity Demo Scenes\Human Melee Animations\Shaders\HumanMeleeAnimationsScene.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF Overlay.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_Bitmap-Mobile.shader" />
+    <None Include="Assets\TextMesh Pro\Fonts\LiberationSans - OFL.txt" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile.shader" />
     <None Include="Assets\TutorialInfo\StyleSheets\ReadmeEditorDark.uss" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile SSD SpaceWarp.shader" />
+    <None Include="Assets\TextMesh Pro\Shaders\TMP_Sprite.shader" />
     <None Include="Assets\OddlyShapedDog\FastRetroCRTEffects\Shaders\FastColorReduction.shader" />
   </ItemGroup>
   <ItemGroup>

@@ -65,6 +65,7 @@
     <Analyzer Include="C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Data\BCLExtensions\TargetingPacks\netstandard2.1\analyzers\dotnet\roslyn4.0\cs\System.Text.Json.SourceGeneration.dll" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Assets\BodyCam FPS\Scripts\Dialog\Editor\DialogueUIBuilder.cs" />
     <Compile Include="Assets\BodyCam FPS\Editor\BodycamFPSControllerEditor.cs" />
     <Compile Include="Assets\BodyCam FPS\Editor\BodycamAdvancedShootingSystemEditor.cs" />
     <Compile Include="Assets\TutorialInfo\Editor\ReadmeEditor.cs" />

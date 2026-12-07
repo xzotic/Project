@@ -325,18 +325,46 @@ namespace PurgeFPS
             ApplyRecoil();
         }
 
-        void FireShot()
+        // Where a shot starts and which way it goes, with the weapon posed exactly as it is right now.
+        void ComputeShot(out Vector3 spawnPosition, out Vector3 shotDirection, out Vector3 rayOrigin)
         {
             Transform shotPoint = bulletSpawnPoint != null ? bulletSpawnPoint : weaponTransform;
-            Vector3 spawnPosition = shotPoint.position;
+            spawnPosition = shotPoint.position;
 
-            Vector3 shotDirection = useWeaponDirection
+            shotDirection = useWeaponDirection
                 ? shotPoint.TransformDirection(Quaternion.Euler(shotDirectionOffset) * Vector3.forward).normalized
                 : playerCamera.transform.forward;
 
-            Vector3 rayOrigin = useWeaponDirection
+            rayOrigin = useWeaponDirection
                 ? spawnPosition
                 : playerCamera.transform.position;
+        }
+
+        /// <summary>
+        /// The world point the next shot would hit, using the weapon's current pose (lag, sway and recoil included).
+        /// If nothing is in range it returns the point at Range along the shot. Used by the crosshair.
+        /// </summary>
+        public bool TryGetAimPoint(out Vector3 point)
+        {
+            point = default;
+
+            if (playerCamera == null || (bulletSpawnPoint == null && weaponTransform == null))
+                return false;
+
+            ComputeShot(out Vector3 spawnPosition, out Vector3 direction, out Vector3 rayOrigin);
+
+            // Physical bullets leave from the muzzle; hitscan shots start at the ray origin.
+            bool physical = usePhysicalBullet && bulletPrefab != null;
+            Ray ray = new Ray(physical ? spawnPosition : rayOrigin, direction);
+
+            point = TryHitscan(ray, out RaycastHit hit) ? hit.point : ray.GetPoint(range);
+            return true;
+        }
+
+        void FireShot()
+        {
+            Transform shotPoint = bulletSpawnPoint != null ? bulletSpawnPoint : weaponTransform;
+            ComputeShot(out Vector3 spawnPosition, out Vector3 shotDirection, out Vector3 rayOrigin);
 
             Ray shotRay = new Ray(rayOrigin, shotDirection);
 

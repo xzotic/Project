@@ -288,9 +288,6 @@ namespace PurgeFPS
         [Tooltip("Total width of the cone in front of the camera that can be blocked or parried. Attacks from outside it hit normally.")]
         [Range(10f, 360f)] public float blockAngle = 140f;
 
-        public AudioClip blockSound;
-        public AudioClip parrySound;
-
         public UnityEvent onBlocked;
         public UnityEvent onParried;
 
@@ -310,14 +307,56 @@ namespace PurgeFPS
         [Tooltip("Press this key during Play mode to turn the hitbox display on or off. Set to None to disable the shortcut.")]
         public KeyCode hitboxToggleKey = KeyCode.F10;
 
-        [Header("EFFECTS")]
+        [Header("SFX")]
         public AudioClip swingSound;
+        [Tooltip("Played when the swing hits an enemy or a damageable target.")]
         public AudioClip hitSound;
+
+        [Tooltip("Played when the swing hits anything else (walls, floor, props). Empty = silent.")]
+        public AudioClip hitWorldSound;
+
+        public AudioClip blockSound;
+        public AudioClip parrySound;
+
+        [Tooltip("Random pitch range used by the swing, block and parry sounds.")]
         public Vector2 swingPitchRange = new Vector2(0.9f, 1.1f);
 
+        [Header("EFFECTS")]
         [Tooltip("Optional. Spawned at the hit point.")]
         public GameObject hitEffectPrefab;
         public float hitEffectLifetime = 5f;
+
+        [Header("PARRY CLASH VFX (sparks, flash, ring and light, built from code)")]
+        [Tooltip("Plays a sword clash effect when a hit is parried.")]
+        public bool spawnParryClash = true;
+
+        [Tooltip("How far in front of the camera the clash appears, in meters. If the attacker is closer than twice this, it appears halfway to the attacker.")]
+        public float parryEffectDistance = 1.1f;
+
+        [Tooltip("Moves the clash up (+) or down (-) from the camera height, in meters.")]
+        public float parryEffectHeight = 0f;
+
+        [Tooltip("Scales the whole effect (size, spark speed, light range).")]
+        [Min(0.1f)] public float parryClashScale = 1f;
+
+        [Tooltip("Brightness multiplier. Above 1 makes it glow when Bloom is enabled.")]
+        [Min(0f)] public float parryClashIntensity = 3f;
+
+        [Min(0)] public int parryClashSparks = 36;
+        public Color parrySparkColor = new Color(1f, 0.88f, 0.55f, 1f);
+        public Color parryFlashColor = new Color(1f, 0.95f, 0.8f, 1f);
+
+        [Header("BLOCK SPARKS (smaller and dimmer than the parry clash)")]
+        [Tooltip("Plays a few small sparks when a hit is blocked (not parried). Uses the parry clash position, color and distance settings.")]
+        public bool spawnBlockSparks = true;
+
+        [Tooltip("Size and speed of the block sparks, as a share of the parry clash scale.")]
+        [Range(0.1f, 1f)] public float blockSparkScale = 0.5f;
+
+        [Tooltip("Color brightness of the block sparks. Lower = dimmer. Keep it low so they don't glow with Bloom.")]
+        [Range(0f, 1f)] public float blockSparkBrightness = 0.35f;
+
+        [Min(0)] public int blockSparkCount = 14;
 
         /// <summary>Raised with the new state number (1-3) once the weapon has landed in a new state.</summary>
         public event System.Action<int> StateChanged;
@@ -397,6 +436,10 @@ namespace PurgeFPS
 
             if (stamina == null)
                 stamina = GetComponentInParent<BodycamStamina>();
+
+            // Build the clash textures and materials now, so the first parry or block doesn't hitch.
+            if (spawnParryClash || spawnBlockSparks)
+                EnsureClashMaterials();
         }
 
         void OnValidate()
@@ -612,6 +655,8 @@ namespace PurgeFPS
 
         void Update()
         {
+            AnimateClashLight();
+
 #if UNITY_EDITOR || DEBUG
             if (debugToggleKey != KeyCode.None && Input.GetKeyDown(debugToggleKey))
             {
@@ -857,9 +902,11 @@ namespace PurgeFPS
 
             if (audioSource != null && clip != null)
             {
-                audioSource.pitch = 1f;
+                audioSource.pitch = Random.Range(swingPitchRange.x, swingPitchRange.y);
                 audioSource.PlayOneShot(clip);
             }
+
+            SpawnClashEffect(sourcePosition, hasSource, parried);
 
             if (parried)
                 onParried?.Invoke();
@@ -869,6 +916,298 @@ namespace PurgeFPS
             BlockResolved?.Invoke(result);
 
             return parried ? 0f : incomingDamage * (1f - st.blockReduction);
+        }
+
+        // ---------------- parry clash effect ----------------
+
+        static Texture2D clashGlowTex, clashStarTex, clashRingTex;
+        Material clashGlowMat, clashStarMat, clashRingMat;
+        Light clashLight;
+        float clashLightStart;
+        const float ClashLightTime = 0.12f;
+
+        /// <summary>
+        /// Plays the sword clash in front of the camera, toward the attacker when its position is known.
+        /// A parry gets the full effect, a block only a few small, dim sparks.
+        /// </summary>
+        void SpawnClashEffect(Vector3 sourcePosition, bool hasSource, bool parried)
+        {
+            if (parried ? !spawnParryClash : !spawnBlockSparks)
+                return;
+
+            Transform cam = playerCamera != null ? playerCamera.transform : transform;
+            Vector3 dir = cam.forward;
+            float distance = parryEffectDistance;
+
+            if (hasSource)
+            {
+                // Only the horizontal direction counts: the attacker's position is usually its feet or
+                // pivot, and aiming at that would put the clash on the ground.
+                Vector3 toSource = sourcePosition - cam.position;
+                toSource.y = 0f;
+
+                if (toSource.sqrMagnitude > 0.0001f)
+                {
+                    dir = toSource.normalized;
+                    distance = Mathf.Min(distance, toSource.magnitude * 0.5f);
+                }
+            }
+
+            EnsureClashMaterials();
+
+            GameObject root = new GameObject("ParryClash");
+            root.transform.SetPositionAndRotation(cam.position + dir * distance + Vector3.up * parryEffectHeight, Quaternion.LookRotation(dir));
+            Destroy(root, 1.5f);
+
+            float sc = parryClashScale;
+
+            if (!parried)
+            {
+                ClashSparks(root.transform, sc * blockSparkScale, blockSparkCount, blockSparkBrightness);
+                return;
+            }
+
+            ClashSparks(root.transform, sc, parryClashSparks, 1f);
+
+            // Flash: soft round glow at the impact point.
+            ClashBurst(root.transform, "Flash", clashGlowMat, 1, 0.08f, 0.12f, 0.9f * sc, 0.9f * sc, false,
+                parryFlashColor, 0.1f, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.25f, 1f), new Keyframe(1f, 0.6f)));
+
+            // Star: two cross-shaped flares with random rotation.
+            ClashBurst(root.transform, "Star", clashStarMat, 2, 0.12f, 0.2f, 0.85f * sc, 1.4f * sc, true,
+                parryFlashColor, 0.15f, new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.2f, 1f), new Keyframe(1f, 0f)));
+
+            // Ring: shockwave that expands fast, then slows down.
+            ClashBurst(root.transform, "Ring", clashRingMat, 1, 0.22f, 0.22f, 1.1f * sc, 1.1f * sc, false,
+                parryFlashColor, 0.05f, new AnimationCurve(new Keyframe(0f, 0.1f, 0f, 5f), new Keyframe(1f, 1f, 0.2f, 0f)));
+
+            // Light: a short warm flash, faded in Update.
+            GameObject lightObj = new GameObject("Light");
+            lightObj.transform.SetParent(root.transform, false);
+            clashLight = lightObj.AddComponent<Light>();
+            clashLight.type = LightType.Point;
+            clashLight.color = parryFlashColor;
+            clashLight.range = 5f * sc;
+            clashLight.intensity = 4f;
+            clashLight.shadows = LightShadows.None;
+            clashLightStart = Time.time;
+        }
+
+        // A cone of stretched sparks that shrink and fall. Brightness scales the spark colors (1 = full).
+        void ClashSparks(Transform parent, float sc, int count, float brightness)
+        {
+            Color fade = new Color(1f, 0.35f, 0.05f, 1f);
+
+            ParticleSystem sparks = NewClashSystem(parent, "Sparks", clashGlowMat);
+            var m = sparks.main;
+            m.duration = 0.1f; m.loop = false; m.playOnAwake = false;
+            m.simulationSpace = ParticleSystemSimulationSpace.World;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.4f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(5f * sc, 14f * sc);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.025f * sc, 0.06f * sc);
+            m.startColor = Color.white;
+            m.gravityModifier = 1.2f;
+            m.maxParticles = Mathf.Max(8, count + 4);
+            var em = sparks.emission;
+            em.rateOverTime = 0f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)Mathf.Clamp(count, 0, 1000)) });
+            var sh = sparks.shape;
+            sh.enabled = true; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 70f; sh.radius = 0.02f * sc;
+            var lim = sparks.limitVelocityOverLifetime;
+            lim.enabled = true; lim.limit = 14f * 0.35f * sc; lim.dampen = 0.15f;
+            ClashFade(sparks, parrySparkColor * brightness, fade * brightness, 0.5f);
+            ClashSize(sparks, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.15f)));
+            var r = sparks.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.cameraVelocityScale = 0f; r.velocityScale = 0.05f; r.lengthScale = 2f;
+            sparks.Play();
+        }
+
+        void AnimateClashLight()
+        {
+            if (clashLight == null)
+                return;
+
+            float t = (Time.time - clashLightStart) / ClashLightTime;
+
+            if (t >= 1f)
+                clashLight.enabled = false;
+            else
+                clashLight.intensity = 4f * (1f - t) * (1f - t);
+        }
+
+        void OnDestroy()
+        {
+            if (clashGlowMat != null) Destroy(clashGlowMat);
+            if (clashStarMat != null) Destroy(clashStarMat);
+            if (clashRingMat != null) Destroy(clashRingMat);
+        }
+
+        ParticleSystem NewClashSystem(Transform parent, string objName, Material mat)
+        {
+            GameObject go = new GameObject(objName);
+            go.transform.SetParent(parent, false);
+            ParticleSystem ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); // it starts playing with defaults
+            ParticleSystemRenderer pr = go.GetComponent<ParticleSystemRenderer>();
+            pr.sharedMaterial = mat;
+            pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            pr.receiveShadows = false;
+            return ps;
+        }
+
+        // A burst of stationary billboards (flash, star, ring) that fade out and change size over their life.
+        void ClashBurst(Transform parent, string objName, Material mat, int count, float lifeMin, float lifeMax,
+                        float sizeMin, float sizeMax, bool randomRotation, Color color, float fadeStart, AnimationCurve size)
+        {
+            ParticleSystem ps = NewClashSystem(parent, objName, mat);
+            var m = ps.main;
+            m.duration = 0.1f; m.loop = false; m.playOnAwake = false;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(lifeMin, lifeMax);
+            m.startSpeed = 0f;
+            m.startSize = new ParticleSystem.MinMaxCurve(sizeMin, sizeMax);
+            m.startColor = Color.white;
+            m.maxParticles = count + 2;
+
+            if (randomRotation)
+                m.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+
+            var em = ps.emission;
+            em.rateOverTime = 0f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
+            var sh = ps.shape;
+            sh.enabled = false;
+            ClashFade(ps, color, color, fadeStart);
+            ClashSize(ps, size);
+            ps.Play();
+        }
+
+        // Color from -> to over the life. Fully visible until fadeStart (0-1), then fades out.
+        static void ClashFade(ParticleSystem ps, Color from, Color to, float fadeStart)
+        {
+            Gradient g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(from, 0f), new GradientColorKey(to, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, Mathf.Clamp01(fadeStart)), new GradientAlphaKey(0f, 1f) });
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            col.color = new ParticleSystem.MinMaxGradient(g);
+        }
+
+        static void ClashSize(ParticleSystem ps, AnimationCurve curve)
+        {
+            var sz = ps.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, curve);
+        }
+
+        void EnsureClashMaterials()
+        {
+            if (clashGlowTex == null)
+                clashGlowTex = MakeClashTexture(64, (x, y) => { float a = Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)); return a * a; });
+
+            if (clashStarTex == null)
+                clashStarTex = MakeClashTexture(128, (x, y) =>
+                {
+                    float glow = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 3f);
+                    float h = Mathf.Exp(-Mathf.Abs(y) * 30f) * Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(x)), 1.5f);
+                    float v = Mathf.Exp(-Mathf.Abs(x) * 30f) * Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(y)), 1.5f);
+                    return Mathf.Clamp01(glow + h * 0.9f + v * 0.9f);
+                });
+
+            if (clashRingTex == null)
+                clashRingTex = MakeClashTexture(128, (x, y) =>
+                {
+                    float rad = Mathf.Sqrt(x * x + y * y);
+                    float d = (rad - 0.8f) / 0.08f;
+                    return rad >= 1f ? 0f : Mathf.Exp(-d * d);
+                });
+
+            if (clashGlowMat == null) clashGlowMat = MakeClashMaterial(clashGlowTex);
+            if (clashStarMat == null) clashStarMat = MakeClashMaterial(clashStarTex);
+            if (clashRingMat == null) clashRingMat = MakeClashMaterial(clashRingTex);
+
+            // Applied every time so the intensity can be tuned while playing.
+            Color bright = new Color(parryClashIntensity, parryClashIntensity, parryClashIntensity, 1f);
+
+            foreach (Material mat in new[] { clashGlowMat, clashStarMat, clashRingMat })
+            {
+                if (mat.HasProperty("_BaseColor"))
+                    mat.SetColor("_BaseColor", bright);
+            }
+        }
+
+        // Additive, unlit particle material. URP's Particles/Unlit, or the legacy additive shader as a fallback.
+        // In a build, keep the shader from being stripped (Project Settings > Graphics > Always Included Shaders).
+        static Material MakeClashMaterial(Texture2D tex)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            bool urp = shader != null;
+
+            if (!urp)
+                shader = Shader.Find("Legacy Shaders/Particles/Additive");
+
+            if (shader == null)
+                shader = Shader.Find("Sprites/Default");
+
+            Material m = new Material(shader);
+            m.hideFlags = HideFlags.HideAndDontSave;
+
+            if (urp)
+            {
+                SetClashFloat(m, "_Surface", 1f);   // transparent
+                SetClashFloat(m, "_Blend", 2f);     // additive
+                SetClashFloat(m, "_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                SetClashFloat(m, "_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                SetClashFloat(m, "_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+                SetClashFloat(m, "_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+                SetClashFloat(m, "_ZWrite", 0f);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.SetTexture("_BaseMap", tex);
+            }
+            else
+            {
+                m.mainTexture = tex;
+
+                if (m.HasProperty("_TintColor"))
+                    m.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+            }
+
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            return m;
+        }
+
+        static void SetClashFloat(Material m, string property, float value)
+        {
+            if (m.HasProperty(property))
+                m.SetFloat(property, value);
+        }
+
+        // x and y go from -1 to 1 across the texture. The returned value is used as the alpha (white color).
+        static Texture2D MakeClashTexture(int size, System.Func<float, float, float> value)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.hideFlags = HideFlags.HideAndDontSave;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            Color32[] pixels = new Color32[size * size];
+
+            for (int j = 0; j < size; j++)
+            {
+                for (int i = 0; i < size; i++)
+                {
+                    float x = (i + 0.5f) / size * 2f - 1f;
+                    float y = (j + 0.5f) / size * 2f - 1f;
+                    byte a = (byte)Mathf.RoundToInt(Mathf.Clamp01(value(x, y)) * 255f);
+                    pixels[j * size + i] = new Color32(255, 255, 255, a);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return tex;
         }
 
         // ---------------- hitbox visualizer (editor only) ----------------
@@ -1148,10 +1487,26 @@ namespace PurgeFPS
             if (!didHit)
                 return;
 
-            if (audioSource != null && hitSound != null)
+            // What was hit decides the sound: enemies and damageable targets vs. everything else.
+            IMeleeDamageable typed = hit.transform.GetComponentInParent<IMeleeDamageable>();
+            BodycamRespawningTarget respawning = null;
+            BodycamShootableTarget target = null;
+
+            if (typed == null)
+            {
+                respawning = hit.transform.GetComponentInParent<BodycamRespawningTarget>();
+
+                if (respawning == null)
+                    target = hit.transform.GetComponentInParent<BodycamShootableTarget>();
+            }
+
+            bool hitEnemy = typed != null || respawning != null || target != null;
+            AudioClip clip = hitEnemy ? hitSound : hitWorldSound;
+
+            if (audioSource != null && clip != null)
             {
                 audioSource.pitch = 1f;
-                audioSource.PlayOneShot(hitSound);
+                audioSource.PlayOneShot(clip);
             }
 
             if (hitEffectPrefab != null)
@@ -1161,8 +1516,6 @@ namespace PurgeFPS
             }
 
             // Targets that understand damage types get them.
-            IMeleeDamageable typed = hit.transform.GetComponentInParent<IMeleeDamageable>();
-
             if (typed != null)
             {
                 typed.TakeMeleeDamage(new MeleeHitInfo
@@ -1176,17 +1529,11 @@ namespace PurgeFPS
             }
 
             // Everything else gets the plain damage number, as before.
-            BodycamRespawningTarget respawning =
-                hit.transform.GetComponentInParent<BodycamRespawningTarget>();
-
             if (respawning != null)
             {
                 respawning.TakeDamage(pendingDamage);
                 return;
             }
-
-            BodycamShootableTarget target =
-                hit.transform.GetComponentInParent<BodycamShootableTarget>();
 
             if (target != null)
             {

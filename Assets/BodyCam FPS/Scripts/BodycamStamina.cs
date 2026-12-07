@@ -15,7 +15,7 @@ namespace PurgeFPS
     ///  - Stamina Enabled turns the whole system off: nothing costs stamina, nothing is blocked,
     ///    and the bar is hidden. Use Toggle Key to switch it in Play mode.
     ///
-    /// The stamina bar is created automatically at runtime (no UI setup needed).
+    /// The stamina bar is your own UI: assign a Slider and/or a filled Image under BAR.
     /// Melee swing cost is set per swing on the melee weapon (Attack Chain > Stamina Cost).
     /// </summary>
     [AddComponentMenu("Realistic Bodycam/Stamina")]
@@ -51,16 +51,21 @@ namespace PurgeFPS
         [Tooltip("Horizontal speed (m/s) above which you count as running. Between your walk and run speed.")]
         public float runningSpeedThreshold = 3.5f;
 
-        [Header("BAR")]
-        public bool showBar = true;
-        public Vector2 barSize = new Vector2(320f, 12f);
+        [Header("BAR (assign your own UI, all optional)")]
+        [Tooltip("A UI Slider. Its value follows stamina.")]
+        public Slider barSlider;
 
-        [Tooltip("Offset from the bottom center of the screen, in pixels (at 1080p).")]
-        public Vector2 barOffset = new Vector2(0f, 48f);
+        [Tooltip("An Image with Image Type set to Filled. Its Fill Amount follows stamina.")]
+        public Image barFillImage;
 
-        public Color backgroundColor = new Color(0f, 0f, 0f, 0.5f);
-        public Color fillColor = new Color(0.95f, 0.85f, 0.25f, 1f);
+        [Tooltip("Lets the bar fade out when stamina is full (Hide When Full) and while stamina is switched off. Put it on the bar's root object.")]
+        public CanvasGroup barGroup;
+
+        [Tooltip("The fill turns Exhausted Color while exhausted, then goes back to its own color.")]
+        public bool tintWhenExhausted = true;
         public Color exhaustedColor = new Color(0.85f, 0.2f, 0.15f, 1f);
+
+        [Tooltip("Needs a Bar Group.")]
         public bool hideWhenFull = true;
         public float fadeSpeed = 4f;
 
@@ -71,9 +76,8 @@ namespace PurgeFPS
         Vector3 lastPosition;
 
         // bar
-        CanvasGroup canvasGroup;
-        RectTransform fillRect;
-        Image fillImage;
+        Graphic fillGraphic;
+        Color normalFillColor;
         float shownFill = -1f;
         bool shownExhausted;
 
@@ -91,20 +95,31 @@ namespace PurgeFPS
         void Awake()
         {
             current = maxStamina;
+
+            // The graphic that gets tinted while exhausted.
+            if (barFillImage != null)
+                fillGraphic = barFillImage;
+            else if (barSlider != null && barSlider.fillRect != null)
+                fillGraphic = barSlider.fillRect.GetComponent<Graphic>();
+
+            if (fillGraphic != null)
+                normalFillColor = fillGraphic.color;
+
+            if (barGroup != null)
+                barGroup.alpha = hideWhenFull ? 0f : 1f;
+
+            shownFill = -1f;
         }
 
         void Start()
         {
             lastPosition = transform.position;
-
-            if (showBar)
-                BuildBar();
         }
 
         void OnDisable()
         {
-            if (canvasGroup != null)
-                canvasGroup.alpha = 0f;
+            if (barGroup != null)
+                barGroup.alpha = 0f;
         }
 
         /// <summary>Switches the stamina system on or off. Turning it off refills stamina and clears exhaustion.</summary>
@@ -203,84 +218,40 @@ namespace PurgeFPS
                 exhausted = true;
         }
 
-        // ---------------- bar (built at runtime, no UI setup needed) ----------------
-
-        void BuildBar()
-        {
-            GameObject canvasObject = new GameObject("StaminaBarCanvas");
-            canvasObject.transform.SetParent(transform, false);
-
-            Canvas canvas = canvasObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 50;
-
-            CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-
-            canvasGroup = canvasObject.AddComponent<CanvasGroup>();
-            canvasGroup.interactable = false;
-            canvasGroup.blocksRaycasts = false;
-            canvasGroup.alpha = hideWhenFull ? 0f : 1f;
-
-            // Background
-            GameObject background = new GameObject("Background", typeof(RectTransform), typeof(Image));
-            background.transform.SetParent(canvasObject.transform, false);
-
-            RectTransform backgroundRect = background.GetComponent<RectTransform>();
-            backgroundRect.anchorMin = new Vector2(0.5f, 0f);
-            backgroundRect.anchorMax = new Vector2(0.5f, 0f);
-            backgroundRect.pivot = new Vector2(0.5f, 0f);
-            backgroundRect.anchoredPosition = barOffset;
-            backgroundRect.sizeDelta = barSize;
-
-            Image backgroundImage = background.GetComponent<Image>();
-            backgroundImage.color = backgroundColor;
-            backgroundImage.raycastTarget = false;
-
-            // Fill (resized with anchors, so no sprite is needed)
-            GameObject fill = new GameObject("Fill", typeof(RectTransform), typeof(Image));
-            fill.transform.SetParent(background.transform, false);
-
-            fillRect = fill.GetComponent<RectTransform>();
-            fillRect.anchorMin = Vector2.zero;
-            fillRect.anchorMax = Vector2.one;
-            fillRect.offsetMin = Vector2.zero;
-            fillRect.offsetMax = Vector2.zero;
-
-            fillImage = fill.GetComponent<Image>();
-            fillImage.color = fillColor;
-            fillImage.raycastTarget = false;
-
-            shownFill = -1f;
-        }
+        // ---------------- bar (your own UI) ----------------
 
         void UpdateBar(float dt)
         {
-            if (canvasGroup == null || fillRect == null)
-                return;
-
             // Only touch the UI when something changed.
             float fill = Normalized;
 
             if (!Mathf.Approximately(fill, shownFill))
             {
                 shownFill = fill;
-                fillRect.anchorMax = new Vector2(fill, 1f);
+
+                if (barSlider != null)
+                    barSlider.normalizedValue = fill;
+
+                if (barFillImage != null)
+                    barFillImage.fillAmount = fill;
             }
 
             if (exhausted != shownExhausted)
             {
                 shownExhausted = exhausted;
-                fillImage.color = exhausted ? exhaustedColor : fillColor;
+
+                if (tintWhenExhausted && fillGraphic != null)
+                    fillGraphic.color = exhausted ? exhaustedColor : normalFillColor;
             }
+
+            if (barGroup == null)
+                return;
 
             // The bar is always hidden while stamina is switched off.
             float targetAlpha = staminaEnabled && (!hideWhenFull || exhausted || current < maxStamina - 0.01f) ? 1f : 0f;
 
-            if (!Mathf.Approximately(canvasGroup.alpha, targetAlpha))
-                canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, targetAlpha, fadeSpeed * dt);
+            if (!Mathf.Approximately(barGroup.alpha, targetAlpha))
+                barGroup.alpha = Mathf.MoveTowards(barGroup.alpha, targetAlpha, fadeSpeed * dt);
         }
     }
 }

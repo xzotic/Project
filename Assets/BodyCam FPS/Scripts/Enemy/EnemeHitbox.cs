@@ -50,8 +50,14 @@ namespace PurgeFPS
             }
         }
 
+        /// <summary>World direction the hitbox was last moving (normalized; zero before it first moves). Aims launch attacks.</summary>
+        public Vector3 SwingDirection => swingDirection;
+
         Collider shape;
         bool open;
+        Vector3 lastPosition;
+        Vector3 swingDirection;
+        bool hasLastPosition;
         bool animatorControlled;
         readonly Collider[] results = new Collider[16];
 
@@ -87,6 +93,8 @@ namespace PurgeFPS
         void OnDisable()
         {
             open = false;
+            hasLastPosition = false;
+            swingDirection = Vector3.zero;
         }
 
         /// <summary>Called by SoulsEnemy for attacks timed by numbers or events.</summary>
@@ -104,6 +112,8 @@ namespace PurgeFPS
         // LateUpdate so the check uses this frame's animated bone pose.
         void LateUpdate()
         {
+            TrackSwing();
+
             if (!IsOpen || owner == null || Shape == null)
                 return;
 
@@ -116,8 +126,26 @@ namespace PurgeFPS
                 if (other == null || other.transform.IsChildOf(owner.transform))
                     continue;   // ignore the enemy's own colliders
 
-                owner.OnHitboxContact(other);
+                owner.OnHitboxContact(other, this);
             }
+        }
+
+        // Keeps the last real movement: with stepped (on twos) animation the hitbox
+        // stands still every other frame, which must not erase the direction.
+        void TrackSwing()
+        {
+            Vector3 position = Shape != null ? Shape.bounds.center : transform.position;
+
+            if (hasLastPosition)
+            {
+                Vector3 delta = position - lastPosition;
+
+                if (delta.sqrMagnitude > 0.000001f)
+                    swingDirection = delta.normalized;
+            }
+
+            lastPosition = position;
+            hasLastPosition = true;
         }
 
         int Overlap()

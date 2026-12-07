@@ -9,6 +9,8 @@ namespace PurgeFPS
     ///  - Melee equipped:  the whole body is visible EXCEPT the head.
     ///  - Melee not equipped: the head and the arms are hidden (your gun viewmodel arms are used instead).
     ///  - While melee is equipped the chest tilts with the camera pitch, so swings follow where you look.
+    ///  - While ragdolled (BodycamRagdoll) the whole body is shown and nothing is overridden,
+    ///    so physics owns the bones and no collider sits on a zero-scaled bone.
     ///
     /// Runs in LateUpdate so it applies after the Animator.
     /// Empty bone fields are found once in Awake by name (works on the pack's models).
@@ -18,6 +20,9 @@ namespace PurgeFPS
     {
         public BodycamBodyMelee melee;
         public Camera playerCamera;
+
+        [Tooltip("Optional. Found on this object or its parents if empty.")]
+        public BodycamRagdoll ragdoll;
 
         [Header("BONES")]
         public Transform head;
@@ -37,6 +42,9 @@ namespace PurgeFPS
         public float maxLookUp = 30f;
         public float maxLookDown = 20f;
 
+        /// <summary>Shows the whole body (head and arms) and skips the pitch tilt. Set by BodycamPlayerHealth while a third-person camera returns.</summary>
+        public bool ForceShowWholeBody { get; set; }
+
         Transform selfTransform;
         Transform camTransform;
 
@@ -53,6 +61,12 @@ namespace PurgeFPS
             if (melee == null)
                 melee = GetComponent<BodycamBodyMelee>();
 
+            if (ragdoll == null)
+                ragdoll = GetComponentInParent<BodycamRagdoll>();
+
+            if (ragdoll == null)
+                ragdoll = GetComponentInChildren<BodycamRagdoll>();
+
             if (head == null)
                 head = FindDeep(transform, "B-head");
 
@@ -67,8 +81,45 @@ namespace PurgeFPS
             }
         }
 
+        void OnEnable()
+        {
+            if (ragdoll != null)
+                ragdoll.Activating += ShowWholeBody;
+        }
+
+        void OnDisable()
+        {
+            if (ragdoll != null)
+                ragdoll.Activating -= ShowWholeBody;
+        }
+
+        /// <summary>
+        /// Called right before the ragdoll's physics starts: bones scaled to zero would give their
+        /// colliders zero size, so everything goes back to full scale first.
+        /// </summary>
+        void ShowWholeBody()
+        {
+            if (head != null)
+                head.localScale = Vector3.one;
+
+            for (int i = 0; i < armRoots.Length; i++)
+            {
+                if (armRoots[i] != null)
+                    armRoots[i].localScale = Vector3.one;
+            }
+        }
+
         void LateUpdate()
         {
+            if (ragdoll != null && ragdoll.IsRagdolled)
+                return;
+
+            if (ForceShowWholeBody)
+            {
+                ShowWholeBody();
+                return;
+            }
+
             bool showArms = melee != null && melee.ShowArms;
 
             // Head is always hidden.
