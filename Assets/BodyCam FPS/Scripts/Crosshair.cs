@@ -9,6 +9,9 @@ namespace PurgeFPS
     ///
     /// It hides while locked on to an enemy (the lock-on marker takes over), while switching weapons and when dead.
     ///
+    /// When an NPC can be talked to, the crosshair morphs into a "?" — whether or not the dot itself
+    /// is currently visible (e.g. with a gun out the "?" fades in on its own). It still hides when dead.
+    ///
     /// Put this on the player. Everything is found automatically.
     /// </summary>
     [AddComponentMenu("Player/Crosshair")]
@@ -18,29 +21,63 @@ namespace PurgeFPS
         public BodycamWeaponSwitcher switcher;
         public BodycamPlayerHealth health;
 
-        [Header("DOT")]
-        public Color color = new Color(1f, 1f, 1f, 0.9f);
-        public Color outlineColor = new Color(0f, 0f, 0f, 0.55f);
+        [Header("IMAGES")]
+        [Tooltip("The normal crosshair image. Drawn centred on screen.")]
+        public Texture2D dotImage;
 
-        [Tooltip("Dot diameter in pixels at 1080p.")]
-        public float size = 5f;
+        [Tooltip("Shown instead of the dot while an NPC can be talked to.")]
+        public Texture2D questionMarkImage;
 
-        [Tooltip("Thin dark edge around the dot so it stays readable on bright surfaces. 0 = none.")]
-        public float outlineThickness = 1f;
+        [Tooltip("Tint multiplied over the images. White = the images' own colours.")]
+        public Color color = Color.white;
+
+        [Tooltip("Image size multiplier. 1 = the image's own pixel size at 1080p.")]
+        [Min(0.05f)] public float dotSize = 0.35f;
+        [Min(0.05f)] public float questionMarkSize = 2f;
 
         [Header("HIDING")]
         public bool hideWhenLockedOn = true;
         public bool hideWhileSwitchingWeapons = true;
         public bool hideWhenDead = true;
 
+        [Header("INTERACT PROMPT")]
+        [Tooltip("Morph the crosshair into a question mark while an NPC can be talked to.")]
+        public bool showInteractPrompt = true;
+
+        [Tooltip("Seconds the morph between dot and question mark takes.")]
+        [Min(0.01f)] public float morphDuration = 0.15f;
+
         [Header("DISPLAY")]
         [Tooltip("If the game is shown through a RawImage (the low-res CRT setup), drag it here so the dot lines up with the picture. Leave empty for normal full-screen rendering.")]
         public RectTransform displayRect;
 
-        Texture2D dotTexture;
         BodycamViewmodelMelee viewmelee;
         BodycamBodyMelee bodyMelee;
         float nextSearch;
+        float morph;          // 0 = dot, 1 = question mark
+
+#if UNITY_EDITOR
+        const string DotImageGuid = "be590666f10db3c409d6e43963705cbd";          // Crosshair_Dot.png
+        const string QuestionImageGuid = "8894de7e7a5305844a835f68713d5363";     // Crosshair_Question_Mark.png
+
+        // Fills in the bundled crosshair images when the fields are empty.
+        void OnValidate()
+        {
+            if (dotImage == null)
+                dotImage = LoadByGuid(DotImageGuid);
+
+            if (questionMarkImage == null)
+                questionMarkImage = LoadByGuid(QuestionImageGuid);
+        }
+
+        void Reset() => OnValidate();
+
+        static Texture2D LoadByGuid(string guid)
+        {
+            string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+            return string.IsNullOrEmpty(path) ? null : UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+#endif
 
         void Start()
         {
@@ -54,13 +91,23 @@ namespace PurgeFPS
                 health = FindFirstObjectByType<BodycamPlayerHealth>();
 
             bodyMelee = FindFirstObjectByType<BodycamBodyMelee>();
-            dotTexture = BuildDotTexture();
+
+            if (dotImage == null || questionMarkImage == null)
+                Debug.LogWarning("[Crosshair] Assign the Dot Image and Question Mark Image.", this);
         }
 
-        void OnDestroy()
+        void Update()
         {
-            if (dotTexture != null)
-                Destroy(dotTexture);
+            float target = ShowQuestionMark() ? 1f : 0f;
+            morph = Mathf.MoveTowards(morph, target, Time.unscaledDeltaTime / morphDuration);
+        }
+
+        bool ShowQuestionMark()
+        {
+            if (!showInteractPrompt || !DialogueManager.CanInteractNow)
+                return false;
+
+            return !(hideWhenDead && health != null && health.IsIncapacitated);
         }
 
         void OnGUI()
@@ -68,28 +115,51 @@ namespace PurgeFPS
             if (Event.current.type != EventType.Repaint)
                 return;
 
-            if (dotTexture == null || ShouldHide())
+            // The dot fades out as the "?" fades in. If the dot is hidden anyway, only the "?" shows.
+            float dotWeight = ShouldHide() ? 0f : 1f - morph;
+
+            if (dotWeight <= 0f && morph <= 0f)
                 return;
 
             Vector2 screen = ScreenCenter();
             float scale = Screen.height / 1080f;
-            float dot = Mathf.Max(2f, size * scale);
-            float outline = outlineThickness * scale;
             float x = screen.x;
             float y = Screen.height - screen.y;
-
             Color old = GUI.color;
 
-            if (outline > 0f && outlineColor.a > 0f)
-            {
-                float outer = dot + outline * 2f;
-                GUI.color = outlineColor;
-                GUI.DrawTexture(new Rect(x - outer * 0.5f, y - outer * 0.5f, outer, outer), dotTexture);
-            }
+            // Each shrinks away / grows in (with a small overshoot) as they swap.
+            if (dotWeight > 0f)
+                DrawImage(dotImage, x, y, scale * dotSize * Mathf.Lerp(0.2f, 1f, dotWeight), dotWeight);
 
-            GUI.color = color;
-            GUI.DrawTexture(new Rect(x - dot * 0.5f, y - dot * 0.5f, dot, dot), dotTexture);
+            if (morph > 0f)
+                DrawImage(questionMarkImage, x, y, scale * questionMarkSize * Mathf.Lerp(0.2f, 1f, EaseOutBack(morph)), morph);
+
             GUI.color = old;
+        }
+
+        void DrawImage(Texture2D image, float x, float y, float scale, float alpha)
+        {
+            if (image == null)
+                return;
+
+            float w = image.width * scale;
+            float h = image.height * scale;
+            GUI.color = Fade(color, alpha);
+            GUI.DrawTexture(new Rect(x - w * 0.5f, y - h * 0.5f, w, h), image);
+        }
+
+        static Color Fade(Color c, float weight)
+        {
+            c.a *= Mathf.Clamp01(weight);
+            return c;
+        }
+
+        static float EaseOutBack(float t)
+        {
+            const float c1 = 1.70158f;
+            const float c3 = c1 + 1f;
+            float u = t - 1f;
+            return 1f + c3 * u * u * u + c1 * u * u;
         }
 
         bool ShouldHide()
@@ -147,30 +217,6 @@ namespace PurgeFPS
             }
 
             return new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-        }
-
-        /// <summary>A soft-edged white disc, drawn once at start and tinted when drawn.</summary>
-        static Texture2D BuildDotTexture()
-        {
-            const int size = 32;
-            float c = (size - 1) * 0.5f;
-            float radius = size * 0.5f - 1f;
-
-            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            tex.filterMode = FilterMode.Bilinear;
-            tex.wrapMode = TextureWrapMode.Clamp;
-
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
-                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(radius - d + 0.5f)));
-                }
-            }
-
-            tex.Apply();
-            return tex;
         }
     }
 }

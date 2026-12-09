@@ -21,7 +21,7 @@ namespace PurgeFPS.EditorTools
         SerializedProperty cameraTransform, weaponHolder, groundCheck, groundMask;
         SerializedProperty walkSpeed, runSpeed, movementSmoothness;
         SerializedProperty mouseSensitivity, maxLookUp, maxLookDown;
-        SerializedProperty freeLookKey, toggleMode, freeLookSensitivity, freeLookReturnSpeed, maxFreeLookAngle;
+        SerializedProperty toggleMode, freeLookSensitivity, freeLookReturnSpeed, maxFreeLookAngle;
         SerializedProperty accelerationWeight, stopWeightAmount, stopWeightReturnSpeed, movementLeanAmount, movementLeanSmoothness;
         SerializedProperty jumpForce, gravity, groundCheckDistance;
         SerializedProperty bodycamHeightOffset, cameraPositionSmoothness, cameraRotationSmoothness;
@@ -53,7 +53,6 @@ namespace PurgeFPS.EditorTools
         bool showRun = true;
         bool showReferenceGait = true;
         bool showHeavyBody = true;
-
         void OnEnable()
         {
             banner = Resources.Load<Texture2D>("bodycam_banner");
@@ -82,7 +81,6 @@ namespace PurgeFPS.EditorTools
             maxLookUp = serializedObject.FindProperty("maxLookUp");
             maxLookDown = serializedObject.FindProperty("maxLookDown");
 
-            freeLookKey = serializedObject.FindProperty("freeLookKey");
             toggleMode = serializedObject.FindProperty("toggleMode");
             freeLookSensitivity = serializedObject.FindProperty("freeLookSensitivity");
             freeLookReturnSpeed = serializedObject.FindProperty("freeLookReturnSpeed");
@@ -204,7 +202,6 @@ namespace PurgeFPS.EditorTools
 
             DrawSection("👁 FREE LOOK", ref showFreeLook, () =>
             {
-                EditorGUILayout.PropertyField(freeLookKey);
                 EditorGUILayout.PropertyField(toggleMode);
                 EditorGUILayout.PropertyField(freeLookSensitivity);
                 EditorGUILayout.PropertyField(freeLookReturnSpeed);
@@ -326,7 +323,6 @@ namespace PurgeFPS.EditorTools
                     EditorGUILayout.PropertyField(aimStopInertiaMultiplier);
                 }
             });
-
             serializedObject.ApplyModifiedProperties();
         }
 
@@ -434,7 +430,6 @@ namespace PurgeFPS.EditorTools
                 controller.enableReferenceGait = true;
                 controller.enableHeavyBodyResponse = true;
 
-                controller.freeLookKey = KeyCode.LeftAlt;
                 controller.toggleMode = false;
                 controller.freeLookSensitivity = 1f;
                 controller.freeLookReturnSpeed = 8f;

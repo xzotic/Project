@@ -48,14 +48,14 @@ namespace PurgeFPS
 
         void Update()
         {
-            float mouseX = Input.GetAxis("Mouse X");
-            float mouseY = Input.GetAxis("Mouse Y");
+            float mouseX = BodycamInput.MouseX;
+            float mouseY = BodycamInput.MouseY;
 
-            float moveX = Input.GetAxis("Horizontal");
-            float moveZ = Input.GetAxis("Vertical");
+            float moveX = BodycamInput.Horizontal;
+            float moveZ = BodycamInput.Vertical;
 
             bool isMoving = Mathf.Abs(moveX) > 0.1f || Mathf.Abs(moveZ) > 0.1f;
-            bool isRunning = Input.GetKey(KeyCode.LeftShift) && moveZ > 0.1f;
+            bool isRunning = BodycamInput.Held(BodycamInput.Sprint) && moveZ > 0.1f;
 
             smoothMouseInput = Vector2.Lerp(
                 smoothMouseInput,

@@ -18,9 +18,6 @@ namespace PurgeFPS
     [RequireComponent(typeof(CharacterController))]
     public class BodycamDodge : MonoBehaviour
     {
-        [Header("INPUT")]
-        public KeyCode dodgeKey = KeyCode.LeftControl;
-
         [Header("DODGE")]
         [Tooltip("Total distance travelled by one dodge, in metres.")]
         public float dodgeDistance = 3.5f;
@@ -100,7 +97,7 @@ namespace PurgeFPS
         {
             if (!dodging)
             {
-                if (Input.GetKeyDown(dodgeKey) && Time.time >= nextDodgeTime)
+                if (BodycamInput.Pressed(BodycamInput.Dodge) && Time.time >= nextDodgeTime)
                     TryStartDodge();
             }
             else
@@ -119,8 +116,8 @@ namespace PurgeFPS
             if (stamina != null && !stamina.TryConsume(stamina.dodgeCost))
                 return;
 
-            float x = Input.GetAxisRaw("Horizontal");
-            float z = Input.GetAxisRaw("Vertical");
+            float x = BodycamInput.HorizontalRaw;
+            float z = BodycamInput.VerticalRaw;
 
             Vector3 direction = transform.right * x + transform.forward * z;
 

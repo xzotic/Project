@@ -263,12 +263,6 @@ namespace PurgeFPS
         [Tooltip("One entry per direction you want animated (1>2, 2>1, 1>3, 3>1, 2>3, 3>2). A direction without an entry switches instantly.")]
         public StateTransition[] stateTransitions = new StateTransition[0];
 
-        [Tooltip("Key N selects state N (first key = state 1, and so on).")]
-        public KeyCode[] stateKeys = new KeyCode[] { KeyCode.Z, KeyCode.X, KeyCode.C };
-
-        [Tooltip("Optional. Cycles 1 > 2 > 3 > 1. Set to None to disable.")]
-        public KeyCode cycleKey = KeyCode.V;
-
         [Tooltip("Off = switching is only allowed while the Idle animation is playing (or in the tail of a swing / switch, see the other two settings). On = Walk counts too.")]
         public bool allowSwitchWhileWalking = false;
 
@@ -276,9 +270,6 @@ namespace PurgeFPS
         public float switchDelayAfterAttack = 0.25f;
 
         [Header("BLOCK INPUT & EFFECTS (shared by all states)")]
-        [Tooltip("Hold to block. The parry window starts the moment the block starts.")]
-        public KeyCode blockKey = KeyCode.Mouse1;
-
         [Tooltip("After releasing the block, wait this long before blocking again.")]
         public float blockCooldown = 0.4f;
 
@@ -295,17 +286,11 @@ namespace PurgeFPS
         [Tooltip("Logs when the parry window opens and closes, and when a hit is parried or blocked. Also shows a note on screen while blocking. Editor and development builds only.")]
         public bool debugParryWindow = true;
 
-        [Tooltip("Press this key during Play mode to turn the parry debug on or off. Set to None to disable the shortcut.")]
-        public KeyCode debugToggleKey = KeyCode.F9;
-
         [Tooltip("Draws the hit sweep of every weapon state (and where the last swing hit or missed) as gizmos. Visible in the Scene view, and in the Game view when its Gizmos button is on. Editor only.")]
         public bool debugShowHitbox = true;
 
         [Tooltip("How many seconds the result of the last swing stays drawn.")]
         public float hitboxResultTime = 1f;
-
-        [Tooltip("Press this key during Play mode to turn the hitbox display on or off. Set to None to disable the shortcut.")]
-        public KeyCode hitboxToggleKey = KeyCode.F10;
 
         [Header("SFX")]
         public AudioClip swingSound;
@@ -325,6 +310,19 @@ namespace PurgeFPS
         [Tooltip("Optional. Spawned at the hit point.")]
         public GameObject hitEffectPrefab;
         public float hitEffectLifetime = 5f;
+
+        [Header("HIT FEEL")]
+        [Tooltip("Seconds the swing (and the enemy's animation) freezes on contact with an enemy. 0 = off.")]
+        [Range(0f, 0.2f)] public float hitStopEnemy = 0.07f;
+
+        [Tooltip("Seconds the swing freezes when it hits a wall, floor or prop. 0 = off.")]
+        [Range(0f, 0.2f)] public float hitStopWorld = 0.035f;
+
+        [Tooltip("Hit stop grows with the attack step's Damage Multiplier (a heavy finisher hits harder), clamped to this range.")]
+        public Vector2 hitFeelScaleRange = new Vector2(0.75f, 1.75f);
+
+        [Tooltip("Random pitch range of the hit sounds.")]
+        public Vector2 hitPitchRange = new Vector2(0.92f, 1.08f);
 
         [Header("PARRY CLASH VFX (sparks, flash, ring and light, built from code)")]
         [Tooltip("Plays a sword clash effect when a hit is parried.")]
@@ -417,6 +415,12 @@ namespace PurgeFPS
 
         Vector3 lastPlayerPosition;
 
+        // Hit stop: animators frozen until hitStopEnd, then given their speed back.
+        float hitStopEnd = -1f;
+        float swingAnimSpeed = 1f;
+        Animator hitStopTarget;
+        float hitStopTargetSpeed = 1f;
+
         // Result of the last hit sweep (only used to draw the hitbox gizmos).
         Vector3 lastSweepOrigin, lastSweepDir, lastHitPoint;
         float lastSweepDistance, lastSweepRadius, lastHitDistance;
@@ -489,6 +493,12 @@ namespace PurgeFPS
         }
 
         // Called every time this weapon's slot is selected (the slot is activated).
+        void OnDisable()
+        {
+            // Never leave the arms or an enemy frozen if the weapon is put away mid hit-stop.
+            EndHitStop();
+        }
+
         void OnEnable()
         {
             int extra = extraStates != null ? Mathf.Min(extraStates.Length, MaxStates - 1) : 0;
@@ -644,6 +654,8 @@ namespace PurgeFPS
         // OnEnable names the states that are missing.
         void CrossFadeAll(int stateHash, float animatorSpeed, float fadeTime)
         {
+            swingAnimSpeed = animatorSpeed;
+
             ForEachAnimator(a =>
             {
                 a.speed = animatorSpeed;
@@ -658,13 +670,13 @@ namespace PurgeFPS
             AnimateClashLight();
 
 #if UNITY_EDITOR || DEBUG
-            if (debugToggleKey != KeyCode.None && Input.GetKeyDown(debugToggleKey))
+            if (BodycamInput.Pressed(BodycamInput.ToggleMeleeDebug))
             {
                 debugParryWindow = !debugParryWindow;
                 Debug.Log("[Melee parry] debug " + (debugParryWindow ? "ON" : "OFF"), this);
             }
 
-            if (hitboxToggleKey != KeyCode.None && Input.GetKeyDown(hitboxToggleKey))
+            if (BodycamInput.Pressed(BodycamInput.ToggleMeleeHitboxes))
             {
                 debugShowHitbox = !debugShowHitbox;
                 Debug.Log("[Melee] hitbox display " + (debugShowHitbox ? "ON" : "OFF"), this);
@@ -675,6 +687,8 @@ namespace PurgeFPS
 
             if (dt <= 0f || states == null)
                 return;
+
+            UpdateHitStop();
 
             // Horizontal speed from real movement (CharacterController.velocity is unreliable
             // when Move() is called twice per frame, as BodycamFPSController does).
@@ -709,7 +723,7 @@ namespace PurgeFPS
                 HandleStateInput();
                 HandleBlockInput();
 
-                bool pressed = holdToRepeat ? Input.GetMouseButton(0) : Input.GetMouseButtonDown(0);
+                bool pressed = holdToRepeat ? BodycamInput.Held(BodycamInput.Attack) : BodycamInput.Pressed(BodycamInput.Attack);
 
                 if (pressed)
                     Attack();
@@ -743,7 +757,7 @@ namespace PurgeFPS
         void HandleBlockInput()
         {
             RuntimeState st = states[activeIndex];
-            bool held = st.canBlock && Input.GetKey(blockKey);
+            bool held = st.canBlock && BodycamInput.Held(BodycamInput.Block);
 
             if (blocking)
             {
@@ -754,7 +768,7 @@ namespace PurgeFPS
             }
 
             if (held && CanStartBlock())
-                StartBlock(st, Input.GetKeyDown(blockKey));
+                StartBlock(st, BodycamInput.Pressed(BodycamInput.Block));
         }
 
         bool CanStartBlock()
@@ -1287,19 +1301,16 @@ namespace PurgeFPS
 
             int target = -1;
 
-            if (stateKeys != null)
+            for (int i = 0; i < BodycamInput.MeleeStanceCount && i < states.Length; i++)
             {
-                for (int i = 0; i < stateKeys.Length && i < states.Length; i++)
+                if (BodycamInput.Pressed(BodycamInput.MeleeStance(i)))
                 {
-                    if (stateKeys[i] != KeyCode.None && Input.GetKeyDown(stateKeys[i]))
-                    {
-                        target = i;
-                        break;
-                    }
+                    target = i;
+                    break;
                 }
             }
 
-            if (target < 0 && cycleKey != KeyCode.None && Input.GetKeyDown(cycleKey))
+            if (target < 0 && BodycamInput.Pressed(BodycamInput.MeleeCycleStance))
                 target = (activeIndex + 1) % states.Length;
 
             if (target >= 0)
@@ -1453,6 +1464,171 @@ namespace PurgeFPS
             CrossFadeAll(stateHash, 1f, crossFadeTime);
         }
 
+        // ---------------- hit feel ----------------
+
+        // Hit stop, longer for enemies and for heavy attack steps.
+        void PlayHitFeel(bool hitEnemy, Transform hitTransform)
+        {
+            RuntimeState st = states[activeIndex];
+            float weight = st.damage > 0f ? pendingDamage / st.damage : 1f;
+            weight = Mathf.Clamp(weight, hitFeelScaleRange.x, Mathf.Max(hitFeelScaleRange.x, hitFeelScaleRange.y));
+
+            float stop = (hitEnemy ? hitStopEnemy : hitStopWorld) * weight;
+
+            if (stop > 0f)
+            {
+                Animator victim = hitEnemy ? hitTransform.GetComponentInParent<Animator>() : null;
+                StartHitStop(stop, victim);
+            }
+        }
+
+        void StartHitStop(float duration, Animator victim)
+        {
+            EndHitStop();
+
+            ForEachAnimator(a => a.speed = 0f);
+
+            if (victim != null && victim != animator && victim != weaponMeshAnimator && victim.enabled)
+            {
+                hitStopTarget = victim;
+                hitStopTargetSpeed = victim.speed;
+                victim.speed = 0f;
+            }
+
+            hitStopEnd = Time.time + duration;
+
+            // The swing is paused, so everything timed off it waits too.
+            swingEndTime += duration;
+            nextAttackTime += duration;
+            switchUnlockTime += duration;
+        }
+
+        void UpdateHitStop()
+        {
+            if (hitStopEnd >= 0f && Time.time >= hitStopEnd)
+                EndHitStop();
+        }
+
+        void EndHitStop()
+        {
+            if (hitStopEnd < 0f)
+                return;
+
+            hitStopEnd = -1f;
+
+            // Only un-freeze what is still frozen: a block or new swing may have set its own speed.
+            ForEachAnimator(a =>
+            {
+                if (a.speed == 0f)
+                    a.speed = swingAnimSpeed;
+            });
+
+            if (hitStopTarget != null && hitStopTarget.speed == 0f)
+                hitStopTarget.speed = hitStopTargetSpeed;
+
+            hitStopTarget = null;
+        }
+
+        readonly Collider[] overlapBuffer = new Collider[32];
+
+        /// <summary>
+        /// Finds what the swing connects with. A sphere cast alone misses anything already
+        /// overlapping its start sphere (an enemy pressed right up against the camera), so the
+        /// space just in front of the camera is checked first with an overlap test.
+        /// </summary>
+        bool FindMeleeTarget(Transform cam, RuntimeState st, out Transform hitTransform, out Vector3 hitPoint, out Vector3 hitNormal, out float hitDistance)
+        {
+            hitTransform = null;
+            hitPoint = Vector3.zero;
+            hitNormal = -cam.forward;
+            hitDistance = 0f;
+
+            // The player's own colliders (character controller, body) are never targets.
+            BodycamFPSController owner = GetComponentInParent<BodycamFPSController>();
+            Transform self = owner != null ? owner.transform : cam.root;
+            Vector3 origin = cam.position;
+
+            // 1. Point blank: anything inside the first stretch of the swing.
+            float closeRadius = Mathf.Max(st.hitRadius, 0.3f);
+            Vector3 closeCenter = origin + cam.forward * closeRadius;
+            int count = Physics.OverlapSphereNonAlloc(closeCenter, closeRadius, overlapBuffer, hitMask, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = overlapBuffer[i];
+
+                if (c == null || c.transform.IsChildOf(self))
+                    continue;
+
+                Vector3 point = ClosestPointSafe(c, origin);
+                Vector3 to = point - origin;
+
+                // Ignore things behind the camera (e.g. a wall at your back).
+                if (to.sqrMagnitude > 0.0001f && Vector3.Dot(to, cam.forward) < 0f)
+                    continue;
+
+                // Prefer damageable things over walls and floors, then the nearest.
+                bool damageable = c.GetComponentInParent<IMeleeDamageable>() != null;
+                float score = to.magnitude - (damageable ? 100f : 0f);
+
+                if (score < best)
+                {
+                    best = score;
+                    hitTransform = c.transform;
+                    hitPoint = point;
+                    hitDistance = to.magnitude;
+                    hitNormal = to.sqrMagnitude > 0.0001f ? -to.normalized : -cam.forward;
+                }
+            }
+
+            if (hitTransform != null && best < 0f)
+                return true;   // a damageable target is right there
+
+            // 2. The normal sweep, skipping the player's own colliders.
+            RaycastHit[] hits = Physics.SphereCastAll(origin, st.hitRadius, cam.forward, st.attackDistance, hitMask, QueryTriggerInteraction.Ignore);
+            float nearest = float.MaxValue;
+            RaycastHit sweepHit = default;
+            bool swept = false;
+
+            foreach (RaycastHit h in hits)
+            {
+                if (h.collider.transform.IsChildOf(self))
+                    continue;
+
+                // Distance 0 means it started overlapped; those were handled above.
+                if (h.distance <= 0f)
+                    continue;
+
+                if (h.distance < nearest)
+                {
+                    nearest = h.distance;
+                    sweepHit = h;
+                    swept = true;
+                }
+            }
+
+            if (swept && (hitTransform == null || sweepHit.distance < hitDistance))
+            {
+                hitTransform = sweepHit.transform;
+                hitPoint = sweepHit.point;
+                hitNormal = sweepHit.normal;
+                hitDistance = sweepHit.distance;
+            }
+
+            return hitTransform != null;
+        }
+
+        static Vector3 ClosestPointSafe(Collider c, Vector3 from)
+        {
+            // ClosestPoint only works on box, sphere, capsule and convex mesh colliders.
+            if (c is MeshCollider mc && !mc.convex)
+                return c.ClosestPointOnBounds(from);
+
+            Vector3 p = c.ClosestPoint(from);
+            return p == from ? c.bounds.center : p;   // origin inside the collider
+        }
+
         void DoHit()
         {
             if (playerCamera == null)
@@ -1461,14 +1637,7 @@ namespace PurgeFPS
             RuntimeState st = states[activeIndex];
             Transform cam = playerCamera.transform;
 
-            bool didHit = Physics.SphereCast(
-                cam.position,
-                st.hitRadius,
-                cam.forward,
-                out RaycastHit hit,
-                st.attackDistance,
-                hitMask,
-                QueryTriggerInteraction.Ignore);
+            bool didHit = FindMeleeTarget(cam, st, out Transform hitTransform, out Vector3 hitPoint, out Vector3 hitNormal, out float hitDistance);
 
             // Remember the sweep so the hitbox gizmos can show what just happened.
             lastSweepOrigin = cam.position;
@@ -1480,24 +1649,24 @@ namespace PurgeFPS
 
             if (didHit)
             {
-                lastHitPoint = hit.point;
-                lastHitDistance = hit.distance;
+                lastHitPoint = hitPoint;
+                lastHitDistance = hitDistance;
             }
 
             if (!didHit)
                 return;
 
             // What was hit decides the sound: enemies and damageable targets vs. everything else.
-            IMeleeDamageable typed = hit.transform.GetComponentInParent<IMeleeDamageable>();
+            IMeleeDamageable typed = hitTransform.GetComponentInParent<IMeleeDamageable>();
             BodycamRespawningTarget respawning = null;
             BodycamShootableTarget target = null;
 
             if (typed == null)
             {
-                respawning = hit.transform.GetComponentInParent<BodycamRespawningTarget>();
+                respawning = hitTransform.GetComponentInParent<BodycamRespawningTarget>();
 
                 if (respawning == null)
-                    target = hit.transform.GetComponentInParent<BodycamShootableTarget>();
+                    target = hitTransform.GetComponentInParent<BodycamShootableTarget>();
             }
 
             bool hitEnemy = typed != null || respawning != null || target != null;
@@ -1505,13 +1674,15 @@ namespace PurgeFPS
 
             if (audioSource != null && clip != null)
             {
-                audioSource.pitch = 1f;
+                audioSource.pitch = Random.Range(hitPitchRange.x, hitPitchRange.y);
                 audioSource.PlayOneShot(clip);
             }
 
+            PlayHitFeel(hitEnemy, hitTransform);
+
             if (hitEffectPrefab != null)
             {
-                GameObject fx = Instantiate(hitEffectPrefab, hit.point, Quaternion.LookRotation(hit.normal));
+                GameObject fx = Instantiate(hitEffectPrefab, hitPoint, Quaternion.LookRotation(hitNormal));
                 Destroy(fx, hitEffectLifetime);
             }
 
@@ -1522,8 +1693,8 @@ namespace PurgeFPS
                 {
                     amount = pendingDamage,
                     types = pendingTypes,
-                    point = hit.point,
-                    normal = hit.normal
+                    point = hitPoint,
+                    normal = hitNormal
                 });
                 return;
             }
@@ -1541,7 +1712,7 @@ namespace PurgeFPS
             }
             else
             {
-                hit.transform.SendMessageUpwards(
+                hitTransform.SendMessageUpwards(
                     "TakeDamage",
                     pendingDamage,
                     SendMessageOptions.DontRequireReceiver

@@ -121,13 +121,13 @@ namespace PurgeFPS
             if (playerCamera != null)
                 normalFOV = playerCamera.fieldOfView;
 
-            isAiming = enableAim && Input.GetMouseButton(1);
+            isAiming = enableAim && BodycamInput.Held(BodycamInput.Aim);
             wasAiming = isAiming;
         }
 
         void Update()
         {
-            isAiming = enableAim && Input.GetMouseButton(1);
+            isAiming = enableAim && BodycamInput.Held(BodycamInput.Aim);
 
             if (wasAiming && !isAiming)
                 StartAimReleaseWobble();
@@ -237,8 +237,8 @@ namespace PurgeFPS
                                       bodycamController.IsFreeLooking)
                                      || (freezeMouseMotionDuringLockOn && PlayerLockOn.IsActive);
 
-            float mouseX = freezeMouseMotion ? 0f : Input.GetAxis("Mouse X");
-            float mouseY = freezeMouseMotion ? 0f : Input.GetAxis("Mouse Y");
+            float mouseX = freezeMouseMotion ? 0f : BodycamInput.MouseX;
+            float mouseY = freezeMouseMotion ? 0f : BodycamInput.MouseY;
 
             if (freezeMouseMotion)
             {
@@ -253,11 +253,11 @@ namespace PurgeFPS
 
             UpdateHeavyMouseWeight(mouseX, mouseY);
 
-            float moveX = Input.GetAxis("Horizontal");
-            float moveZ = Input.GetAxis("Vertical");
+            float moveX = BodycamInput.Horizontal;
+            float moveZ = BodycamInput.Vertical;
 
             bool moving = Mathf.Abs(moveX) + Mathf.Abs(moveZ) > 0.1f;
-            bool running = Input.GetKey(KeyCode.LeftShift) && moveZ > 0.1f && !isAiming;
+            bool running = BodycamInput.Held(BodycamInput.Sprint) && moveZ > 0.1f && !isAiming;
 
             float currentSway = isAiming ? aimSwayAmount : swayAmount;
             float currentIdle = isAiming ? aimIdleAmount : idleAmount;

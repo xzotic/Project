@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using PurgeFPS;
 
 [RequireComponent(typeof(RawImage))]
 public class URPRetroScreen : MonoBehaviour
@@ -7,7 +8,6 @@ public class URPRetroScreen : MonoBehaviour
     public Camera sourceCamera;
     public Material material;
     public Vector2Int resolution = new(320, 240);
-    public KeyCode toggleKey = KeyCode.F2;
     public bool startEnabled = true;
 
     RenderTexture rt;
@@ -34,7 +34,7 @@ public class URPRetroScreen : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(toggleKey))
+        if (BodycamInput.Pressed(BodycamInput.ToggleCRT))
             SetEffect(!effectOn);
     }
 

@@ -11,9 +11,6 @@ namespace PurgeFPS
         public AudioSource audioSource;
         public AudioClip toggleSound;
 
-        [Header("INPUT")]
-        public KeyCode toggleKey = KeyCode.F;
-
         [Header("FOLLOW")]
         [Range(1f, 30f)] public float positionFollowSpeed = 12f;
         [Range(1f, 30f)] public float rotationFollowSpeed = 10f;
@@ -70,7 +67,7 @@ namespace PurgeFPS
 
         void HandleToggle()
         {
-            if (Input.GetKeyDown(toggleKey))
+            if (BodycamInput.Pressed(BodycamInput.Flashlight))
             {
                 isOn = !isOn;
 
@@ -92,8 +89,8 @@ namespace PurgeFPS
 
             transform.position = currentPos;
 
-            float mouseX = Input.GetAxis("Mouse X");
-            float mouseY = Input.GetAxis("Mouse Y");
+            float mouseX = BodycamInput.MouseX;
+            float mouseY = BodycamInput.MouseY;
 
             Quaternion inertia = Quaternion.Euler(
                 -mouseY * inertiaAmount,
@@ -114,13 +111,13 @@ namespace PurgeFPS
 
         void ApplyMotion()
         {
-            float move = Mathf.Abs(Input.GetAxis("Vertical")) + Mathf.Abs(Input.GetAxis("Horizontal"));
-            bool running = Input.GetKey(KeyCode.LeftShift);
+            float move = Mathf.Abs(BodycamInput.Vertical) + Mathf.Abs(BodycamInput.Horizontal);
+            bool running = BodycamInput.Held(BodycamInput.Sprint);
 
             Vector3 motionOffset = Vector3.zero;
 
-            float mouseX = Input.GetAxis("Mouse X");
-            float mouseY = Input.GetAxis("Mouse Y");
+            float mouseX = BodycamInput.MouseX;
+            float mouseY = BodycamInput.MouseY;
 
             Vector3 swayOffset = new Vector3(
                 -mouseX * swayAmount,

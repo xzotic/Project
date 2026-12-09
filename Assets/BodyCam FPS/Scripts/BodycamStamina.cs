@@ -25,9 +25,6 @@ namespace PurgeFPS
         [Tooltip("Off = stamina is disabled: running, jumping, dodging and swings are free and never blocked, and the bar is hidden.")]
         public bool staminaEnabled = true;
 
-        [Tooltip("Optional key to switch stamina on and off while playing. None = no shortcut.")]
-        public KeyCode toggleKey = KeyCode.None;
-
         [Header("STAMINA")]
         public float maxStamina = 100f;
 
@@ -46,8 +43,6 @@ namespace PurgeFPS
         public float dodgeCost = 25f;
 
         [Header("RUN DETECTION")]
-        public KeyCode runKey = KeyCode.LeftShift;
-
         [Tooltip("Horizontal speed (m/s) above which you count as running. Between your walk and run speed.")]
         public float runningSpeedThreshold = 3.5f;
 
@@ -144,7 +139,7 @@ namespace PurgeFPS
         {
             float dt = Time.deltaTime;
 
-            if (toggleKey != KeyCode.None && Input.GetKeyDown(toggleKey))
+            if (BodycamInput.Pressed(BodycamInput.ToggleStamina))
                 SetStaminaEnabled(!staminaEnabled);
 
             if (dt <= 0f)
@@ -168,8 +163,8 @@ namespace PurgeFPS
             float speed = delta.magnitude / dt;
             lastPosition = transform.position;
 
-            bool running = Input.GetKey(runKey)
-                           && Input.GetAxisRaw("Vertical") > 0.1f
+            bool running = BodycamInput.Held(BodycamInput.Sprint)
+                           && BodycamInput.VerticalRaw > 0.1f
                            && speed > runningSpeedThreshold;
 
             if (running)

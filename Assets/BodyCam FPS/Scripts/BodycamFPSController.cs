@@ -59,7 +59,6 @@ namespace PurgeFPS
         public float maxLookDown = 75f;
 
         [Header("FREE LOOK")]
-        public KeyCode freeLookKey = KeyCode.LeftAlt;
         public bool toggleMode = false;
         public float freeLookSensitivity = 1f;
         public float freeLookReturnSpeed = 8f;
@@ -148,7 +147,6 @@ namespace PurgeFPS
         [Range(0f, 1f)] public float aimGaitMultiplier = 0.24f;
         [Tooltip("Extra reduction applied to acceleration and stopping inertia while aiming.")]
         [Range(0f, 1f)] public float aimStopInertiaMultiplier = 0.08f;
-
         CharacterController controller;
 
         float xRotation;
@@ -187,7 +185,6 @@ namespace PurgeFPS
         float externalShakeFrequency;
         float externalShakeSeed;
         Quaternion previousExternalShake = Quaternion.identity;
-
         Vector3 cameraStartPosition;
         Vector3 weaponStartLocalPosition;
         Quaternion weaponStartLocalRotation;
@@ -262,19 +259,19 @@ namespace PurgeFPS
 
             if (toggleMode)
             {
-                if (Input.GetKeyDown(freeLookKey))
+                if (BodycamInput.Pressed(BodycamInput.FreeLook))
                     isFreeLooking = !isFreeLooking;
             }
             else
             {
-                isFreeLooking = Input.GetKey(freeLookKey);
+                isFreeLooking = BodycamInput.Held(BodycamInput.FreeLook);
             }
         }
 
         void HandleMouseLook()
         {
-            float rawMouseX = Input.GetAxis("Mouse X");
-            float rawMouseY = Input.GetAxis("Mouse Y");
+            float rawMouseX = BodycamInput.MouseX;
+            float rawMouseY = BodycamInput.MouseY;
 
             if (BlockMouseLook)
             {
@@ -305,7 +302,7 @@ namespace PurgeFPS
                 Time.deltaTime * freeLookReturnSpeed
             );
 
-            float horizontalInput = Input.GetAxis("Horizontal");
+            float horizontalInput = BodycamInput.Horizontal;
 
             float mouseRoll = -mouseX * bodyRollAmount;
             float strafeRoll = -horizontalInput * bodyRollAmount * 0.7f;
@@ -377,7 +374,6 @@ namespace PurgeFPS
         {
             externalShakeTimer = 0f;
         }
-
         Vector3 GetExternalCameraShakeRotation()
         {
             if (externalShakeTimer <= 0f)
@@ -427,10 +423,10 @@ namespace PurgeFPS
             if (isGrounded && velocity.y < 0f)
                 velocity.y = -2f;
 
-            float x = Input.GetAxisRaw("Horizontal");
-            float z = Input.GetAxisRaw("Vertical");
+            float x = BodycamInput.HorizontalRaw;
+            float z = BodycamInput.VerticalRaw;
 
-            bool running = Input.GetKey(KeyCode.LeftShift) && z > 0.1f
+            bool running = BodycamInput.Held(BodycamInput.Sprint) && z > 0.1f
                && (GetStamina() == null || GetStamina().CanRun);
             float speed = running ? runSpeed : walkSpeed;
 
@@ -445,7 +441,7 @@ namespace PurgeFPS
 
             controller.Move(currentMove * Time.deltaTime);
 
-            if (Input.GetButtonDown("Jump") && isGrounded
+            if (BodycamInput.Pressed(BodycamInput.Jump) && isGrounded
                 && (GetStamina() == null || GetStamina().TryConsume(GetStamina().jumpCost)))
                 velocity.y = Mathf.Sqrt(jumpForce * -2f * gravity);
 
@@ -470,7 +466,7 @@ namespace PurgeFPS
                 Time.deltaTime * stopWeightReturnSpeed
             );
 
-            float moveX = SuppressBodycamMotion ? 0f : Input.GetAxis("Horizontal");
+            float moveX = SuppressBodycamMotion ? 0f : BodycamInput.Horizontal;
 
             currentMovementLean = Mathf.Lerp(
                 currentMovementLean,
@@ -482,10 +478,10 @@ namespace PurgeFPS
         void HandleBodycamMotion()
         {
             float moveAmount = new Vector3(currentMove.x, 0f, currentMove.z).magnitude;
-            bool running = Input.GetKey(KeyCode.LeftShift) && moveAmount > walkSpeed;
+            bool running = BodycamInput.Held(BodycamInput.Sprint) && moveAmount > walkSpeed;
 
-            float mouseX = Input.GetAxis("Mouse X");
-            float mouseY = Input.GetAxis("Mouse Y");
+            float mouseX = BodycamInput.MouseX;
+            float mouseY = BodycamInput.MouseY;
 
             Vector3 sway = new Vector3(
                 -mouseX * lookSwayAmount,
@@ -577,10 +573,10 @@ namespace PurgeFPS
         void HandleReferenceGait(float moveAmount, bool running, Vector3 lookSway, bool suppress)
         {
             bool moving = moveAmount > 0.1f && enableHeadBob && !suppress;
-            bool aiming = Input.GetMouseButton(1);
+            bool aiming = BodycamInput.Held(BodycamInput.Aim);
             float currentGaitMultiplier = aiming ? aimGaitMultiplier : 1f;
-            float horizontalInput = Input.GetAxis("Horizontal");
-            float verticalInput = Input.GetAxis("Vertical");
+            float horizontalInput = BodycamInput.Horizontal;
+            float verticalInput = BodycamInput.Vertical;
 
             Vector3 targetOffset = Vector3.zero;
             Vector3 targetRotation = Vector3.zero;

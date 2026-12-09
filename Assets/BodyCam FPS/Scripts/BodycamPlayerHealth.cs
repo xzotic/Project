@@ -573,8 +573,8 @@ namespace PurgeFPS
 
             if (thirdPersonMouseOrbit)
             {
-                thirdPersonYaw += Input.GetAxis("Mouse X") * thirdPersonOrbitSensitivity;
-                thirdPersonOrbitPitch -= Input.GetAxis("Mouse Y") * thirdPersonOrbitSensitivity;
+                thirdPersonYaw += BodycamInput.MouseX * thirdPersonOrbitSensitivity;
+                thirdPersonOrbitPitch -= BodycamInput.MouseY * thirdPersonOrbitSensitivity;
             }
 
             thirdPersonOrbitPitch = Mathf.Clamp(thirdPersonOrbitPitch, thirdPersonPitchLimits.x, thirdPersonPitchLimits.y);

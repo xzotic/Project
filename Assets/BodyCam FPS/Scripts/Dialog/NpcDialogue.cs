@@ -18,8 +18,6 @@ namespace PurgeFPS
         public DialogueGraph dialogue;
 
         [Header("INTERACTION")]
-        public KeyCode interactKey = KeyCode.E;
-
         [Tooltip("How close the player has to be, in metres.")]
         [Min(0.5f)] public float interactRange = 2.5f;
 
@@ -60,7 +58,7 @@ namespace PurgeFPS
 
         public string PromptText => promptText
             .Replace("{name}", npcName)
-            .Replace("{key}", interactKey.ToString());
+            .Replace("{key}", BodycamInput.BindingText(BodycamInput.Interact));
 
         Transform playerRoot;
         Transform playerCamera;

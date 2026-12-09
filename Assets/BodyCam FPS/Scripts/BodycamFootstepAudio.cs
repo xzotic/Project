@@ -9,9 +9,6 @@ namespace PurgeFPS
         [Header("REFERENCES")]
         public CharacterController controller;
 
-        [Header("INPUT")]
-        public KeyCode runKey = KeyCode.LeftShift;
-
         [Header("WALK FOOTSTEPS")]
         public AudioClip[] walkClips;
         public float walkStepInterval = 0.55f;
@@ -42,8 +39,8 @@ namespace PurgeFPS
             if (controller == null)
                 return;
 
-            bool isMoving = Input.GetAxisRaw("Horizontal") != 0 || Input.GetAxisRaw("Vertical") != 0;
-            bool isRunning = Input.GetKey(runKey) && Input.GetAxisRaw("Vertical") > 0.1f;
+            bool isMoving = BodycamInput.HorizontalRaw != 0 || BodycamInput.VerticalRaw != 0;
+            bool isRunning = BodycamInput.Held(BodycamInput.Sprint) && BodycamInput.VerticalRaw > 0.1f;
 
             if (!controller.isGrounded || !isMoving)
             {

@@ -165,8 +165,6 @@ namespace PurgeFPS
         [Min(1)]
         public int magazineSize = 15;
 
-        public KeyCode reloadKey = KeyCode.R;
-
         [Min(0.01f)]
         [Tooltip("This value should match the length of the reload animation.")]
         public float reloadDuration = 1.8f;
@@ -278,10 +276,10 @@ namespace PurgeFPS
 
         void Update()
         {
-            if (useAmmoSystem && Input.GetKeyDown(reloadKey))
+            if (useAmmoSystem && BodycamInput.Pressed(BodycamInput.Reload))
                 StartReload();
 
-            bool wantsToFire = Input.GetMouseButton(0) && Time.time >= nextFireTime;
+            bool wantsToFire = BodycamInput.Held(BodycamInput.Attack) && Time.time >= nextFireTime;
 
             if (wantsToFire && isReloading && CanInterruptShellReload())
                 CancelReload();

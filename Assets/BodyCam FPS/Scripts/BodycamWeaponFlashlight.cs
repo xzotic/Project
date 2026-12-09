@@ -13,9 +13,6 @@ namespace PurgeFPS
         public AudioSource audioSource;
         public AudioClip toggleSound;
 
-        [Header("INPUT")]
-        public KeyCode toggleKey = KeyCode.F;
-
         [Header("START STATE")]
         public bool startEnabled = true;
 
@@ -39,7 +36,7 @@ namespace PurgeFPS
 
         void Update()
         {
-            if (Input.GetKeyDown(toggleKey))
+            if (BodycamInput.Pressed(BodycamInput.Flashlight))
                 ToggleFlashlight();
         }
 

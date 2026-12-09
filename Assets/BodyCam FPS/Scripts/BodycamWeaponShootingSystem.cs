@@ -21,7 +21,7 @@ namespace PurgeFPS
 
         void Update()
         {
-            if (Input.GetMouseButton(0) && Time.time >= nextFireTime)
+            if (BodycamInput.Held(BodycamInput.Attack) && Time.time >= nextFireTime)
             {
                 Shoot();
                 nextFireTime = Time.time + fireRate;

@@ -27,12 +27,6 @@ namespace PurgeFPS
         public Camera lookCamera;
 
         [Header("INPUT")]
-        [Tooltip("Press to lock on, press again to let go. Default is middle mouse button.")]
-        public KeyCode lockKey = KeyCode.Mouse2;
-
-        public KeyCode switchLeftKey = KeyCode.None;
-        public KeyCode switchRightKey = KeyCode.None;
-
         [Tooltip("While locked, a sideways mouse flick at least this fast switches target. 0 = flick switching off.")]
         public float switchFlickThreshold = 0.9f;
 
@@ -86,16 +80,16 @@ namespace PurgeFPS
 
         public bool drawGizmos = true;
 
-        public SoulsEnemy Target => target;
+        public LockOnTarget Target => target;
         public bool IsLockedOn => target != null;
 
         /// <summary>True while a lock-on is active. Other scripts, like the weapon lag, read this.</summary>
         public static bool IsActive { get; private set; }
 
         /// <summary>Raised when the target changes. The argument is null when the lock is released.</summary>
-        public event Action<SoulsEnemy> TargetChanged;
+        public event Action<LockOnTarget> TargetChanged;
 
-        SoulsEnemy target;
+        LockOnTarget target;
         Transform targetAimPoint;
         Collider targetCollider;
         float lostSightTimer;
@@ -149,7 +143,7 @@ namespace PurgeFPS
                 return;
             }
 
-            if (Input.GetKeyDown(lockKey))
+            if (BodycamInput.Pressed(BodycamInput.LockOn))
             {
                 if (target != null)
                     Release("toggled off", true);
@@ -173,7 +167,7 @@ namespace PurgeFPS
 
         void TryAcquire()
         {
-            SoulsEnemy best = FindBest(0f);
+            LockOnTarget best = FindBest(0f);
 
             if (best == null)
             {
@@ -190,12 +184,12 @@ namespace PurgeFPS
         {
             float direction = 0f;
 
-            if (switchLeftKey != KeyCode.None && Input.GetKeyDown(switchLeftKey))
+            if (BodycamInput.Pressed(BodycamInput.LockOnSwitchLeft))
                 direction = -1f;
-            else if (switchRightKey != KeyCode.None && Input.GetKeyDown(switchRightKey))
+            else if (BodycamInput.Pressed(BodycamInput.LockOnSwitchRight))
                 direction = 1f;
 
-            float flick = Input.GetAxis("Mouse X");
+            float flick = BodycamInput.MouseX;
 
             if (logFlickValues && Mathf.Abs(flick) > 0.3f)
                 Debug.Log("[PlayerLockOn] mouse flick " + flick.ToString("0.00") + " (threshold " + switchFlickThreshold.ToString("0.00") + ")", this);
@@ -208,7 +202,7 @@ namespace PurgeFPS
 
             nextSwitchTime = Time.time + switchCooldown;
 
-            SoulsEnemy next = FindBest(direction);
+            LockOnTarget next = FindBest(direction);
 
             if (next == null)
             {
@@ -224,7 +218,7 @@ namespace PurgeFPS
         /// <summary>
         /// side = 0: the best target anywhere in the cone. side = -1 or +1: the best other target on that side of the view.
         /// </summary>
-        SoulsEnemy FindBest(float side)
+        LockOnTarget FindBest(float side)
         {
             Vector3 camPos = lookCamera.transform.position;
             Vector3 forward = lookCamera.transform.forward;
@@ -232,10 +226,10 @@ namespace PurgeFPS
             Vector3 flatForward = forward;
             flatForward.y = 0f;
 
-            SoulsEnemy best = null;
+            LockOnTarget best = null;
             float bestScore = float.MaxValue;
 
-            foreach (SoulsEnemy e in FindObjectsByType<SoulsEnemy>(FindObjectsSortMode.None))
+            foreach (LockOnTarget e in FindObjectsByType<LockOnTarget>(FindObjectsSortMode.None))
             {
                 if (e == null || e.IsDead || e == target)
                     continue;
@@ -278,7 +272,7 @@ namespace PurgeFPS
             return best;
         }
 
-        void SetTarget(SoulsEnemy enemy, string reason)
+        void SetTarget(LockOnTarget enemy, string reason)
         {
             target = enemy;
             IsActive = true;
@@ -310,7 +304,7 @@ namespace PurgeFPS
             if (target == null)
                 return;
 
-            SoulsEnemy old = target;
+            LockOnTarget old = target;
             target = null;
             targetAimPoint = null;
             targetCollider = null;
@@ -335,10 +329,10 @@ namespace PurgeFPS
             {
                 if (retargetWhenTargetDies)
                 {
-                    SoulsEnemy dead = target;
+                    LockOnTarget dead = target;
                     Release("target died", true);
 
-                    SoulsEnemy next = FindBest(0f);
+                    LockOnTarget next = FindBest(0f);
 
                     if (next != null)
                     {
@@ -383,7 +377,7 @@ namespace PurgeFPS
             return true;
         }
 
-        bool HasLineOfSight(Vector3 from, Vector3 to, SoulsEnemy enemy)
+        bool HasLineOfSight(Vector3 from, Vector3 to, LockOnTarget enemy)
         {
             if (!requireLineOfSight)
                 return true;
@@ -437,7 +431,7 @@ namespace PurgeFPS
             return AimFrom(target, targetAimPoint, targetCollider);
         }
 
-        static void FindAimSources(SoulsEnemy e, out Transform point, out Collider col)
+        static void FindAimSources(LockOnTarget e, out Transform point, out Collider col)
         {
             point = null;
             col = null;
@@ -469,7 +463,7 @@ namespace PurgeFPS
             }
         }
 
-        static Vector3 AimFrom(SoulsEnemy e, Transform point, Collider col)
+        static Vector3 AimFrom(LockOnTarget e, Transform point, Collider col)
         {
             if (point != null)
                 return point.position;

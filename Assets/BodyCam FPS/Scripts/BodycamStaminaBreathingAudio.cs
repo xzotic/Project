@@ -9,9 +9,6 @@ namespace PurgeFPS
         public CharacterController controller;
         public AudioSource tiredLoopSource;
 
-        [Header("Input")]
-        public KeyCode runKey = KeyCode.LeftShift;
-
         [Header("Tired Trigger")]
         public float continuousRunTimeToStart = 6f;
 
@@ -49,8 +46,8 @@ namespace PurgeFPS
             if (controller == null || tiredLoopSource == null)
                 return;
 
-            bool movingForward = Input.GetAxisRaw("Vertical") > 0.1f;
-            bool running = Input.GetKey(runKey) && movingForward && controller.isGrounded;
+            bool movingForward = BodycamInput.VerticalRaw > 0.1f;
+            bool running = BodycamInput.Held(BodycamInput.Sprint) && movingForward && controller.isGrounded;
 
             if (running)
             {

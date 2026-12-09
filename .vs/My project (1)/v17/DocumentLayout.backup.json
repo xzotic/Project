@@ -3,11 +3,15 @@
   "WorkspaceRootPath": "D:\\Games\\Unity\\My project (1)\\",
   "Documents": [
     {
+      "AbsoluteMoniker": "D:0:0:{D639510A-B7C0-C64D-F6AD-66CC4ECACC64}|Assembly-CSharp-Editor.csproj|d:\\games\\unity\\my project (1)\\assets\\bodycam fps\\scripts\\dialog\\editor\\dialogueuibuilder.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{D639510A-B7C0-C64D-F6AD-66CC4ECACC64}|Assembly-CSharp-Editor.csproj|solutionrelative:assets\\bodycam fps\\scripts\\dialog\\editor\\dialogueuibuilder.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
       "AbsoluteMoniker": "D:0:0:{E1CE1FEE-67BE-6533-73AA-CC578BE80DCD}|Assembly-CSharp.csproj|d:\\games\\unity\\my project (1)\\assets\\bodycam fps\\scripts\\dialog\\dialoguechoiceview.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{E1CE1FEE-67BE-6533-73AA-CC578BE80DCD}|Assembly-CSharp.csproj|solutionrelative:assets\\bodycam fps\\scripts\\dialog\\dialoguechoiceview.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{E1CE1FEE-67BE-6533-73AA-CC578BE80DCD}|Assembly-CSharp.csproj|d:\\games\\unity\\my project (1)\\assets\\bodycam fps\\scripts\\dialog\\dialoguemanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "AbsoluteMoniker": "D:0:0:{E1CE1FEE-67BE-6533-73AA-CC578BE80DCD}|Assembly-CSharp.csproj|D:\\Games\\Unity\\My project (1)\\assets\\bodycam fps\\scripts\\dialog\\dialoguemanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{E1CE1FEE-67BE-6533-73AA-CC578BE80DCD}|Assembly-CSharp.csproj|solutionrelative:assets\\bodycam fps\\scripts\\dialog\\dialoguemanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
@@ -123,6 +127,19 @@
             {
               "$type": "Document",
               "DocumentIndex": 0,
+              "Title": "DialogueUIBuilder.cs",
+              "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\Dialog\\Editor\\DialogueUIBuilder.cs",
+              "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\Dialog\\Editor\\DialogueUIBuilder.cs",
+              "ToolTip": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\Dialog\\Editor\\DialogueUIBuilder.cs",
+              "RelativeToolTip": "Assets\\BodyCam FPS\\Scripts\\Dialog\\Editor\\DialogueUIBuilder.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAOwAAAAGAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-07T21:11:09.255Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
               "Title": "DialogueChoiceView.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\Dialog\\DialogueChoiceView.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\Dialog\\DialogueChoiceView.cs",
@@ -135,7 +152,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 2,
+              "DocumentIndex": 3,
               "Title": "NpcDialogue.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\Dialog\\NpcDialogue.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\Dialog\\NpcDialogue.cs",
@@ -147,7 +164,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 1,
+              "DocumentIndex": 2,
               "Title": "DialogueManager.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\Dialog\\DialogueManager.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\Dialog\\DialogueManager.cs",
@@ -155,12 +172,11 @@
               "RelativeToolTip": "Assets\\BodyCam FPS\\Scripts\\Dialog\\DialogueManager.cs",
               "ViewState": "AgIAABcDAAAAAAAAAAAYwDoDAAABAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-02T15:54:11.332Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-12-02T15:54:11.332Z"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 3,
+              "DocumentIndex": 4,
               "Title": "DialogueGraph.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\Dialog\\DialogueGraph.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\Dialog\\DialogueGraph.cs",
@@ -172,7 +188,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 7,
+              "DocumentIndex": 8,
               "Title": "Crosshair.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\Crosshair.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\Crosshair.cs",
@@ -184,7 +200,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 11,
+              "DocumentIndex": 12,
               "Title": "BodycamViewmodelMelee.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\FPS VIewport\\BodycamViewmodelMelee.cs",
               "RelativeDocumentMoniker": "Assets\\FPS VIewport\\BodycamViewmodelMelee.cs",
@@ -196,7 +212,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 18,
+              "DocumentIndex": 19,
               "Title": "SteppedAnimatorGun.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\FPS VIewport\\SteppedAnimatorGun.cs",
               "RelativeDocumentMoniker": "Assets\\FPS VIewport\\SteppedAnimatorGun.cs",
@@ -208,7 +224,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 5,
+              "DocumentIndex": 6,
               "Title": "BodycamFPSController.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\BodycamFPSController.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\BodycamFPSController.cs",
@@ -220,7 +236,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 8,
+              "DocumentIndex": 9,
               "Title": "BodycamWeaponMotion.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\BodycamWeaponMotion.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\BodycamWeaponMotion.cs",
@@ -232,7 +248,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 4,
+              "DocumentIndex": 5,
               "Title": "SoulsEnemy.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\Enemy\\SoulsEnemy.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\Enemy\\SoulsEnemy.cs",
@@ -244,7 +260,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 10,
+              "DocumentIndex": 11,
               "Title": "BodycamStamina.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\BodycamStamina.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\BodycamStamina.cs",
@@ -256,7 +272,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 6,
+              "DocumentIndex": 7,
               "Title": "BodycamAdvancedShootingSystem.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\BodycamAdvancedShootingSystem.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\BodycamAdvancedShootingSystem.cs",
@@ -268,7 +284,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 9,
+              "DocumentIndex": 10,
               "Title": "BodycamPlayerHealth.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\BodycamPlayerHealth.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\BodycamPlayerHealth.cs",
@@ -280,7 +296,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 16,
+              "DocumentIndex": 17,
               "Title": "URPRetroScreen.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\OddlyShapedDog\\FastRetroCRTEffects\\URPRetroScreen.cs",
               "RelativeDocumentMoniker": "Assets\\OddlyShapedDog\\FastRetroCRTEffects\\URPRetroScreen.cs",
@@ -292,7 +308,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 13,
+              "DocumentIndex": 14,
               "Title": "PlayerHitShake.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\PlayerHitShake.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\PlayerHitShake.cs",
@@ -304,7 +320,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 12,
+              "DocumentIndex": 13,
               "Title": "PlayerLockOn.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\PlayerLockOn.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\PlayerLockOn.cs",
@@ -316,7 +332,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 15,
+              "DocumentIndex": 16,
               "Title": "RetroDither.shader",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\FPS VIewport\\RetroDither.shader",
               "RelativeDocumentMoniker": "Assets\\FPS VIewport\\RetroDither.shader",
@@ -328,7 +344,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 14,
+              "DocumentIndex": 15,
               "Title": "EnemeHitbox.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\Enemy\\EnemeHitbox.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\Enemy\\EnemeHitbox.cs",
@@ -340,7 +356,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 19,
+              "DocumentIndex": 20,
               "Title": "SteppedAnimator.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\FPS VIewport\\SteppedAnimator.cs",
               "RelativeDocumentMoniker": "Assets\\FPS VIewport\\SteppedAnimator.cs",
@@ -352,7 +368,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 20,
+              "DocumentIndex": 21,
               "Title": "BodycamBulletHole.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\BodycamBulletHole.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\BodycamBulletHole.cs",
@@ -364,7 +380,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 17,
+              "DocumentIndex": 18,
               "Title": "BodycamDamageSource.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\BodycamDamageSource.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\BodycamDamageSource.cs",
@@ -376,7 +392,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 21,
+              "DocumentIndex": 22,
               "Title": "BodycamFPSControllerEditor.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Editor\\BodycamFPSControllerEditor.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Editor\\BodycamFPSControllerEditor.cs",
@@ -388,7 +404,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 26,
+              "DocumentIndex": 27,
               "Title": "ReflectorScript.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\AdvancedRogueLikeandPuzzleSystem\\Scripts\\ReflectorScript.cs",
               "RelativeDocumentMoniker": "Assets\\AdvancedRogueLikeandPuzzleSystem\\Scripts\\ReflectorScript.cs",
@@ -400,7 +416,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 22,
+              "DocumentIndex": 23,
               "Title": "BodycamDodge.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\BodyCam FPS\\Scripts\\BodycamDodge.cs",
               "RelativeDocumentMoniker": "Assets\\BodyCam FPS\\Scripts\\BodycamDodge.cs",
@@ -412,7 +428,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 23,
+              "DocumentIndex": 24,
               "Title": "BodycamViewmodelMelee.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\Kevin Iglesias\\BodycamViewmodelMelee.cs",
               "RelativeDocumentMoniker": "Assets\\Kevin Iglesias\\BodycamViewmodelMelee.cs",
@@ -424,7 +440,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 24,
+              "DocumentIndex": 25,
               "Title": "BodycamBodyVisibility.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\Kevin Iglesias\\BodycamBodyVisibility.cs",
               "RelativeDocumentMoniker": "Assets\\Kevin Iglesias\\BodycamBodyVisibility.cs",
@@ -436,7 +452,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 25,
+              "DocumentIndex": 26,
               "Title": "BodyAnimatorDriver.cs",
               "DocumentMoniker": "D:\\Games\\Unity\\My project (1)\\Assets\\Kevin Iglesias\\BodyAnimatorDriver.cs",
               "RelativeDocumentMoniker": "Assets\\Kevin Iglesias\\BodyAnimatorDriver.cs",

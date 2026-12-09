@@ -54,6 +54,7 @@ namespace PurgeFPS
         public Vector3 SwingDirection => swingDirection;
 
         Collider shape;
+        IEnemyHitboxOwner handler;
         bool open;
         Vector3 lastPosition;
         Vector3 swingDirection;
@@ -88,6 +89,9 @@ namespace PurgeFPS
 
             if (owner == null)
                 owner = GetComponentInParent<SoulsEnemy>();
+
+            // A SoulsEnemy, or any other owner such as a SoulsBoss.
+            handler = owner != null ? (IEnemyHitboxOwner)owner : GetComponentInParent<IEnemyHitboxOwner>();
         }
 
         void OnDisable()
@@ -114,19 +118,20 @@ namespace PurgeFPS
         {
             TrackSwing();
 
-            if (!IsOpen || owner == null || Shape == null)
+            if (!IsOpen || handler == null || Shape == null)
                 return;
 
             int count = Overlap();
+            Transform ownerTransform = handler.transform;
 
             for (int i = 0; i < count; i++)
             {
                 Collider other = results[i];
 
-                if (other == null || other.transform.IsChildOf(owner.transform))
+                if (other == null || other.transform.IsChildOf(ownerTransform))
                     continue;   // ignore the enemy's own colliders
 
-                owner.OnHitboxContact(other, this);
+                handler.OnHitboxContact(other, this);
             }
         }
 

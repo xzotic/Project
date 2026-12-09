@@ -462,19 +462,19 @@ MonoBehaviour:
   shellReloadShakeIntensity: 0.6
   reloadShakeFrequency: 20
   shellReloadShakeDuration: 0.2
-  recoilPosition: {x: 0, y: 0, z: -0.08}
-  recoilRotation: {x: -6, y: 2, z: 2}
-  recoilReturnSpeed: 8
-  recoilSnappiness: 18
+  recoilPosition: {x: 0, y: 0.02, z: -0.05}
+  recoilRotation: {x: -16, y: 2, z: 4}
+  recoilReturnSpeed: 5
+  recoilSnappiness: 26
   enableRandomRecoil: 1
-  recoilStrengthVariation: 0.2
-  horizontalPositionVariation: 0.28
-  verticalPositionVariation: 0.43
-  verticalRotationVariation: 0.87
+  recoilStrengthVariation: 0.05
+  horizontalPositionVariation: 0.008
+  verticalPositionVariation: 0.008
+  verticalRotationVariation: 0.6
   enableCameraRecoil: 1
-  cameraRecoilAmount: 13.57
-  cameraHorizontalRecoil: 4
-  cameraRollRecoil: 0.74
+  cameraRecoilAmount: 18
+  cameraHorizontalRecoil: 1.5
+  cameraRollRecoil: 1.2
 --- !u!82 &5708166345093849319
 AudioSource:
   m_ObjectHideFlags: 0

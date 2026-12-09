@@ -201,7 +201,7 @@ namespace PurgeFPS.EditorTools
             // ---------------- mouse clicks need an EventSystem
             if (Object.FindFirstObjectByType<EventSystem>() == null)
             {
-                GameObject es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+                GameObject es = new GameObject("EventSystem", typeof(EventSystem), typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule));
                 Undo.RegisterCreatedObjectUndo(es, "Create Dialogue UI");
             }
 

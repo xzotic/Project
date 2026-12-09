@@ -90,7 +90,7 @@ namespace PurgeFPS
             if (meleeItem != null)
                 meleeItem.SetActive(ShowArms);
 
-            if (equipped && Input.GetMouseButtonDown(0) && Time.time >= nextAttackTime)
+            if (equipped && BodycamInput.Pressed(BodycamInput.Attack) && Time.time >= nextAttackTime)
                 Attack();
         }
 

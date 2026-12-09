@@ -6,9 +6,6 @@ namespace PurgeFPS
     [RequireComponent(typeof(AudioSource))]
     public class BodycamWindSoundSimple : MonoBehaviour
     {
-        [Header("INPUT")]
-        public KeyCode runKey = KeyCode.LeftShift;
-
         [Header("AUDIO")]
         public float targetVolume = 1f;
         public float fadeInSpeed = 5f;
@@ -31,7 +28,7 @@ namespace PurgeFPS
 
         void Update()
         {
-            bool running = Input.GetKey(runKey) && Input.GetAxisRaw("Vertical") > 0.1f;
+            bool running = BodycamInput.Held(BodycamInput.Sprint) && BodycamInput.VerticalRaw > 0.1f;
 
             shouldPlay = running;
 

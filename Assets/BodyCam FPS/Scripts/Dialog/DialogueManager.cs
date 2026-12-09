@@ -51,10 +51,6 @@ namespace PurgeFPS
         public TMP_Text promptText;
 
         [Header("INPUT")]
-        public KeyCode[] advanceKeys = { KeyCode.E, KeyCode.Space, KeyCode.Return, KeyCode.KeypadEnter };
-        public KeyCode[] upKeys = { KeyCode.UpArrow, KeyCode.W };
-        public KeyCode[] downKeys = { KeyCode.DownArrow, KeyCode.S };
-        public KeyCode cancelKey = KeyCode.Escape;
         public bool allowCancel = true;
 
         [Tooltip("Left click also continues a line that has no choices.")]
@@ -90,6 +86,9 @@ namespace PurgeFPS
 
         public static DialogueManager Instance { get; private set; }
         public static bool IsOpen => Instance != null && Instance.active;
+
+        /// <summary>True while an NPC is in reach and pressing Interact would start talking.</summary>
+        public static bool CanInteractNow => Instance != null && Instance.HasCandidate && Instance.candidate.CanTalk;
 
         // ---- state ----
         bool active;
@@ -271,21 +270,9 @@ namespace PurgeFPS
             if (promptRoot == null)
                 return;
 
-            bool show = uiReady && HasCandidate && candidate.CanTalk;
-
-            if (promptRoot.activeSelf != show)
-                promptRoot.SetActive(show);
-
-            if (show && promptText != null)
-            {
-                string t = candidate.PromptText;
-
-                if (t != lastPrompt)
-                {
-                    promptText.text = t;
-                    lastPrompt = t;
-                }
-            }
+            // The text prompt is no longer shown: the crosshair turning into a "?" marks a talkable NPC.
+            if (promptRoot.activeSelf)
+                promptRoot.SetActive(false);
         }
 
         // ------------------------------------------------------------------ begin / end
@@ -709,7 +696,7 @@ namespace PurgeFPS
 
             if (!active)
             {
-                if (HasCandidate && Input.GetKeyDown(candidate.interactKey) && candidate.CanTalk)
+                if (HasCandidate && BodycamInput.Pressed(BodycamInput.Interact) && candidate.CanTalk)
                     Begin(candidate, candidate.dialogue);
 
                 return;
@@ -757,14 +744,14 @@ namespace PurgeFPS
 
         void HandleInput()
         {
-            if (allowCancel && Input.GetKeyDown(cancelKey))
+            if (allowCancel && BodycamInput.Pressed(BodycamInput.DialogueCancel))
             {
                 End();
                 return;
             }
 
-            bool advancePressed = AnyKeyDown(advanceKeys);
-            bool clicked = Input.GetMouseButtonDown(0);
+            bool advancePressed = BodycamInput.Pressed(BodycamInput.DialogueAdvance);
+            bool clicked = BodycamInput.Pressed(BodycamInput.DialogueClick);
 
             // First press finishes the typing, the next one continues.
             if (Typing)
@@ -778,15 +765,15 @@ namespace PurgeFPS
 
             if (choices.Count > 0)
             {
-                if (AnyKeyDown(upKeys))
+                if (BodycamInput.Pressed(BodycamInput.DialogueUp))
                     SetSelected((selected - 1 + choices.Count) % choices.Count);
 
-                if (AnyKeyDown(downKeys))
+                if (BodycamInput.Pressed(BodycamInput.DialogueDown))
                     SetSelected((selected + 1) % choices.Count);
 
-                for (int i = 0; i < choices.Count && i < 9; i++)
+                for (int i = 0; i < choices.Count && i < BodycamInput.DialogueChoiceCount; i++)
                 {
-                    if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
+                    if (BodycamInput.Pressed(BodycamInput.DialogueChoice(i)))
                     {
                         Choose(i);
                         return;
@@ -808,20 +795,6 @@ namespace PurgeFPS
             {
                 Advance();
             }
-        }
-
-        static bool AnyKeyDown(KeyCode[] keys)
-        {
-            if (keys == null)
-                return false;
-
-            foreach (KeyCode k in keys)
-            {
-                if (Input.GetKeyDown(k))
-                    return true;
-            }
-
-            return false;
         }
     }
 }

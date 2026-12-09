@@ -133,7 +133,7 @@ namespace PurgeFPS
     /// </summary>
     [AddComponentMenu("Enemies/Souls Enemy")]
     [RequireComponent(typeof(NavMeshAgent))]
-    public class SoulsEnemy : MonoBehaviour, IMeleeDamageable
+    public class SoulsEnemy : LockOnTarget, IMeleeDamageable, IEnemyHitboxOwner
     {
         [Header("HEALTH & POISE")]
         [Min(1f)] public float maxHealth = 120f;
@@ -265,7 +265,7 @@ namespace PurgeFPS
         public AttackPhase Phase => attackPhase;
         public float CurrentHealth { get; private set; }
         public float CurrentPoise { get; private set; }
-        public bool IsDead => state == SoulsEnemyState.Dead;
+        public override bool IsDead => state == SoulsEnemyState.Dead;
 
         SoulsEnemyState state = SoulsEnemyState.Idle;
         NavMeshAgent agent;

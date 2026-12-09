@@ -29,19 +29,6 @@ namespace PurgeFPS
         bool isSwitching;
         Vector3[] weaponStartPositions;
 
-        static readonly KeyCode[] NumberKeys =
-        {
-            KeyCode.Alpha1,
-            KeyCode.Alpha2,
-            KeyCode.Alpha3,
-            KeyCode.Alpha4,
-            KeyCode.Alpha5,
-            KeyCode.Alpha6,
-            KeyCode.Alpha7,
-            KeyCode.Alpha8,
-            KeyCode.Alpha9
-        };
-
         public int CurrentWeaponIndex => currentWeaponIndex;
         public bool IsSwitching => isSwitching;
 
@@ -77,7 +64,7 @@ namespace PurgeFPS
 
             if (useMouseWheel)
             {
-                float scroll = Input.GetAxis("Mouse ScrollWheel");
+                float scroll = BodycamInput.ScrollWheel;
 
                 if (scroll > 0f)
                     SelectNextWeapon();
@@ -85,17 +72,22 @@ namespace PurgeFPS
                     SelectPreviousWeapon();
             }
 
+            if (BodycamInput.Pressed(BodycamInput.NextWeapon))
+                SelectNextWeapon();
+            else if (BodycamInput.Pressed(BodycamInput.PreviousWeapon))
+                SelectPreviousWeapon();
+
             if (useNumberKeys)
                 CheckNumberKeys();
         }
 
         void CheckNumberKeys()
         {
-            int availableKeys = Mathf.Min(weapons.Length, NumberKeys.Length);
+            int availableKeys = Mathf.Min(weapons.Length, BodycamInput.WeaponSlotCount);
 
             for (int i = 0; i < availableKeys; i++)
             {
-                if (Input.GetKeyDown(NumberKeys[i]))
+                if (BodycamInput.Pressed(BodycamInput.WeaponSlot(i)))
                 {
                     SelectWeapon(i);
                     return;
